@@ -4,11 +4,11 @@ Application web de Calendrier permettant d'assigner des gens à des événements
 Logiciels requis: AMPPS, Apache, PHP et MySQL v8.x.x
 
 fichier httpd.conf modifié: alias /project "[path]/projet" Directory: 
-<Directory "[path]/projet">
+```<Directory "[path]/projet">
     Options FollowSymLinks Indexes
 	 AllowOverride All
     Require all granted
-</Directory>
+</Directory>```
 ne pas oublier de redémarrer Apache après modification
 
 adresse locale : https://localhost/projet/
