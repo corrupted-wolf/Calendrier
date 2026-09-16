@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../Modeles/evenement-modele.php';
-require_once __DIR__ . '/../Modeles/utilisateurs-modele.php';
+require_once __DIR__ . '/../modeles/ressources-modele.php';
+require_once __DIR__ . '/../modeles/utilisateurs-modele.php';
 
 function afficherEvenements(PDO $pdo): void
 {
@@ -11,7 +11,7 @@ function afficherEvenements(PDO $pdo): void
 
     $titrePage = 'Événements';
 
-    require __DIR__ . '/../Vues/ressources/index.php';
+    require __DIR__ . '/../vues/ressources/evenements.php';
 }
 
 function afficherEvenement(PDO $pdo, int $idEvenement): void
@@ -25,5 +25,6 @@ function afficherEvenement(PDO $pdo, int $idEvenement): void
     $utilisateurs = obtenirUtilisateursParEvenement($pdo, $idEvenement);
 
     $titrePage = $evenement['titre'] ?? 'Événement';
-    require __DIR__ . '/../Vues/ressources/afficher.php';
+    require __DIR__ . '/../vues/ressources/afficher.php';
 }
+
