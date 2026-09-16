@@ -31,6 +31,12 @@
                 <?php if (!empty($utilisateur['telephone'])): ?>
                     <p>Téléphone : <?= htmlspecialchars($utilisateur['telephone'], ENT_QUOTES, 'UTF-8') ?></p>
                 <?php endif; ?>
+
+                <p>
+                    <a href="index.php?action=confirmer-suppression&id=<?= (int)($utilisateur['idUtilisateur'] ?? 0) ?>">
+                        Supprimer
+                    </a>
+                </p>
             </article>
         <?php endforeach; ?>
     <?php endif; ?>

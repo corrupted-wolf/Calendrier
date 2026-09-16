@@ -28,6 +28,34 @@ function obtenirUtilisateur(PDO $pdo, int $idUtilisateur): ?array
     return $utilisateur ?: null;
 }
 
+function ajouterUtilisateur(
+    PDO $pdo,
+    string $nomUtilisateur,
+    string $password,
+    ?string $prenom,
+    ?string $nom,
+    ?string $email,
+    ?string $telephone,
+    string $role
+): int {
+    $requete = $pdo->prepare(
+        'INSERT INTO Utilisateurs (nomUtilisateur, password, prenom, nom, email, telephone, role)
+         VALUES (:nomUtilisateur, :password, :prenom, :nom, :email, :telephone, :role)'
+    );
+
+    $requete->execute([
+        'nomUtilisateur' => $nomUtilisateur,
+        'password' => $password,
+        'prenom' => $prenom,
+        'nom' => $nom,
+        'email' => $email,
+        'telephone' => $telephone,
+        'role' => $role,
+    ]);
+
+    return (int) $pdo->lastInsertId();
+}
+
 function obtenirUtilisateursParEvenement(PDO $pdo, int $idEvenement): array
 {
     $requete = $pdo->prepare(

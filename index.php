@@ -33,6 +33,8 @@ try {
         'utilisateurs',
         'utilisateur',
         'utilisateur-ajouter',
+        'confirmer-suppression',
+        'utilisateur-supprimer',
     ];
 
     if ($action === null || !in_array($action, $actionsPermises, true)) {
@@ -84,6 +86,41 @@ try {
             }
 
             traiterAjoutUtilisateur($pdo);
+            break;
+
+        case 'confirmer-suppression':
+            if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+                afficherErreur('Méthode non permise.', 405);
+                break;
+            }
+
+            $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+            if ($id === false || $id === null || $id < 1) {
+                afficherErreur('Identifiant invalide.', 400);
+                break;
+            }
+
+            confirmerSuppressionUtilisateur($pdo, $id);
+            break;
+
+        case 'utilisateur-supprimer':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                afficherErreur('Méthode non permise.', 405);
+                break;
+            }
+
+            if (!verifierJetonCsrf($_POST['jeton_csrf'] ?? null)) {
+                afficherErreur('Requête refusée.', 403);
+                break;
+            }
+
+            $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
+            if ($id === false || $id === null || $id < 1) {
+                afficherErreur('Identifiant invalide.', 400);
+                break;
+            }
+
+            supprimerUtilisateurAction($pdo, $id);
             break;
     }
 

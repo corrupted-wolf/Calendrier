@@ -90,34 +90,6 @@ function traiterAjoutUtilisateur(PDO $pdo): void
     exit;
 }
 
-function ajouterUtilisateur(
-    PDO $pdo,
-    string $nomUtilisateur,
-    string $password,
-    ?string $prenom = null,
-    ?string $nom = null,
-    ?string $email = null,
-    ?string $telephone = null,
-    string $role = 'client'
-): int {
-    $requete = $pdo->prepare(
-        'INSERT INTO Utilisateurs (nomUtilisateur, password, prenom, nom, email, telephone, role)
-         VALUES (:nomUtilisateur, :password, :prenom, :nom, :email, :telephone, :role)'
-    );
-
-    $requete->execute([
-        'nomUtilisateur' => $nomUtilisateur,
-        'password' => $password,
-        'prenom' => $prenom,
-        'nom' => $nom,
-        'email' => $email,
-        'telephone' => $telephone,
-        'role' => $role,
-    ]);
-
-    return (int) $pdo->lastInsertId();
-}
-
 function supprimerUtilisateur(PDO $pdo, int $idUtilisateur): bool
 {
     $requete = $pdo->prepare(
@@ -126,4 +98,44 @@ function supprimerUtilisateur(PDO $pdo, int $idUtilisateur): bool
     $requete->execute(['idUtilisateur' => $idUtilisateur]);
 
     return $requete->rowCount() === 1;
+}
+
+function confirmerSuppressionUtilisateur(PDO $pdo, int $idUtilisateur): void
+{
+    $utilisateur = obtenirUtilisateur($pdo, $idUtilisateur);
+
+    if ($utilisateur === null) {
+        afficherErreur('Utilisateur introuvable.', 404);
+        return;
+    }
+
+    $titrePage = 'Confirmer la suppression';
+    require __DIR__ . '/../vues/utilisateurs/confirmer-suppression.php';
+}
+
+function supprimerUtilisateurAction(PDO $pdo, int $idUtilisateur): void
+{
+    $utilisateur = obtenirUtilisateur($pdo, $idUtilisateur);
+
+    if ($utilisateur === null) {
+        afficherErreur('Utilisateur introuvable.', 404);
+        return;
+    }
+
+    $requete = $pdo->prepare('SELECT COUNT(*) FROM Evenements WHERE creePar = :idUtilisateur');
+    $requete->execute(['idUtilisateur' => $idUtilisateur]);
+    $totalEvenements = (int) $requete->fetchColumn();
+
+    if ($totalEvenements > 0) {
+        http_response_code(409);
+        $titrePage = 'Erreur';
+        $messageErreur = "Impossible de supprimer l’utilisateur. Il a créé $totalEvenements événement(s).";
+        require __DIR__ . '/../vues/erreur.php';
+        return;
+    }
+
+    supprimerUtilisateur($pdo, $idUtilisateur);
+
+    header('Location: index.php?action=utilisateurs');
+    exit;
 }
