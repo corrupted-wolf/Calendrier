@@ -15,6 +15,7 @@
   </ul>
 
   <h2>2. En tant que client, je veux pouvoir consulter les événements</h2>
+  <p> Fait </p>
   <ul>
     <li>La liste des événements doit être accessible et affichée avec leur titre et date.</li>
     <li>Chaque événement affiché doit contenir des dates/heures.</li>
@@ -55,6 +56,7 @@
   </ul>
 
   <h2>8. En tant qu'administrateur, je veux pouvoir gérer les utilisateurs</h2>
+  <p> Fait </p>
   <ul>
     <li>L’administrateur peut créer, modifier et supprimer des comptes utilisateurs.</li>
     <li>Les rôles des utilisateurs (client, employé, administrateur) peuvent être attribués ou modifiés.</li>

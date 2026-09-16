@@ -56,6 +56,24 @@ SetEnv DB_USERNAME "[your value]"
 SetEnv DB_PASSWORD "[your value]"
 ```
 
+### 3.2 Configurer xdebug
+
+Activer php_xdebug.dll dans les paramètre php d'Apache et ajoutez :
+
+```{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Écouter Xdebug avec AMPPS",
+      "type": "php",
+      "request": "launch",
+      "port": 9003
+    }
+  ]
+}```
+
+dans le fichier de configuration de php dans la section xdebug
+
 ### 4. Redémarrer Apache
 
 Redémarrer Apache après toute modification de `httpd.conf` ou des variables `SetEnv`.
