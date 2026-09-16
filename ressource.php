@@ -6,6 +6,7 @@ try {
     require_once __DIR__ . '/config/database.php';
     require_once __DIR__ . '/modeles/ressources-modele.php';
     require_once __DIR__ . '/controleurs/ressources-controleur.php';
+    require_once __DIR__ . '/controleurs/utilisateur-controleur.php';
 
     afficherEvenements($pdo);
 
@@ -13,6 +14,6 @@ try {
     error_log($exception->getMessage());
 
     $titrePage = 'Erreur';
-    $messageErreur = 'Impossible de charger les évenements.';
-    require __DIR__ . '/Vues/erreur.php';
+    $messageErreur = 'Impossible de charger les événements.';
+    require __DIR__ . '/vues/erreur.php';
 }
