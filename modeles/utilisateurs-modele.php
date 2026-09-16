@@ -27,3 +27,18 @@ function obtenirUtilisateur(PDO $pdo, int $idUtilisateur): ?array
 
     return $utilisateur ?: null;
 }
+
+function obtenirUtilisateursParEvenement(PDO $pdo, int $idEvenement): array
+{
+    $requete = $pdo->prepare(
+        'SELECT u.idUtilisateur, u.nomUtilisateur, u.prenom, u.nom, u.email, u.telephone, u.role
+         FROM ParticipantsEvenements pe
+         INNER JOIN Participants p ON p.idParticipant = pe.idParticipant
+         INNER JOIN Utilisateurs u ON u.idUtilisateur = p.idUtilisateur
+         WHERE pe.idEvenement = :idEvenement
+         ORDER BY u.nomUtilisateur ASC, u.idUtilisateur ASC'
+    );
+    $requete->execute(['idEvenement' => $idEvenement]);
+
+    return $requete->fetchAll();
+}

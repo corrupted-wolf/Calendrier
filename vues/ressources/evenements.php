@@ -7,7 +7,11 @@
 <?php else: ?>
     <?php foreach ($evenements as $evenement): ?>
         <article>
-            <h2><?= htmlspecialchars($evenement['titre'], ENT_QUOTES, 'UTF-8') ?></h2>
+            <h2>
+                <a href="index.php?action=ressource&id=<?= (int)($evenement['idEvenement'] ?? 0) ?>">
+                    <?= htmlspecialchars($evenement['titre'], ENT_QUOTES, 'UTF-8') ?>
+                </a>
+            </h2>
             <?php if (!empty($evenement['description'])): ?>
                 <p><strong><?= htmlspecialchars($evenement['description'], ENT_QUOTES, 'UTF-8') ?></strong></p>
             <?php endif; ?>

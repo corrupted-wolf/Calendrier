@@ -4,6 +4,11 @@
 <section>
     <h2>Utilisateurs liés</h2>
 
+    <p>
+    <a href="index.php?action=utilisateur-ajouter">
+        Ajouter un utilisateur
+    </a>
+    </p>
     <?php if (empty($utilisateurs)): ?>
         <p>Aucun utilisateur lié à cet événement.</p>
     <?php else: ?>
