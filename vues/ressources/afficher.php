@@ -1,11 +1,8 @@
-<?php
-ob_start();
-?>
-<p><a href="index.php?action=liste">Retour aux événements</a></p>
+<p><a href="liste">Retour aux événements</a></p>
 
 <article>
     <h2>
-        <a href="index.php?action=ressource&id=<?= (int)$evenement['idEvenement'] ?>">
+        <a href="ressource/<?= (int) $evenement['idEvenement'] ?>">
            <?= htmlspecialchars($evenement['titre'], ENT_QUOTES, 'UTF-8') ?>
         </a>
     </h2>
@@ -25,6 +22,3 @@ ob_start();
 <?php
 
 require __DIR__ . '/../utilisateurs/liste.php';
-
-$contenu = ob_get_clean();
-require __DIR__ . '/../gabarit.php';

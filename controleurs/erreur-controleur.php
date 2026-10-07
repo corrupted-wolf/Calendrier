@@ -2,11 +2,21 @@
 
 declare(strict_types=1);
 
-function afficherErreur(string $message, int $statut = 500): void
-{
-    http_response_code($statut);
-    $titrePage = 'Erreur';
-    $messageErreur = $message;
+require_once __DIR__ . '/../vues/vue.php';
 
-    require __DIR__ . '/../vues/erreur.php';
+class ControleurErreur
+{
+    private Vue $vue;
+
+    public function __construct(Vue $vue)
+    {
+        $this->vue = $vue;
+    }
+
+    public function afficher(string $message, int $statut = 500): void
+    {
+        http_response_code($statut);
+
+        $this->vue->afficher('erreur', ['messageErreur' => $message], 'Erreur');
+    }
 }

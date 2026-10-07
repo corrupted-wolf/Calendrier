@@ -2,18 +2,28 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/config/securite.php';
+require_once __DIR__ . '/Services/Authentification.php';
+require_once __DIR__ . '/vues/vue.php';
+require_once __DIR__ . '/controleurs/erreur-controleur.php';
+require_once __DIR__ . '/controleurs/ressources-controleur.php';
+
+$authentification = new Authentification();
+$vue = new Vue($authentification);
+$controleurErreur = new ControleurErreur($vue);
 try {
     require_once __DIR__ . '/config/database.php';
-    require_once __DIR__ . '/modeles/ressources-modele.php';
-    require_once __DIR__ . '/controleurs/ressources-controleur.php';
-    require_once __DIR__ . '/controleurs/utilisateur-controleur.php';
 
-    afficherEvenements($pdo);
+    $controleurRessources = new ControleurRessources(
+        new RessourcesModele($pdo),
+        new UtilisateursModele($pdo),
+        $vue,
+        $controleurErreur
+    );
+    $controleurRessources->index();
 
 } catch (Throwable $exception) {
     error_log($exception->getMessage());
 
-    $titrePage = 'Erreur';
-    $messageErreur = 'Impossible de charger les événements.';
-    require __DIR__ . '/vues/erreur.php';
+    $controleurErreur->afficher('Impossible de charger les événements.');
 }

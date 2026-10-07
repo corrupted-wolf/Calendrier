@@ -2,16 +2,21 @@
 
 declare(strict_types=1);
 
-try {
-    require_once __DIR__ . '/config/database.php';
-    require_once __DIR__ . '/controleurs/recits-controleur.php';
+require_once __DIR__ . '/config/securite.php';
+require_once __DIR__ . '/Services/Authentification.php';
+require_once __DIR__ . '/vues/vue.php';
+require_once __DIR__ . '/controleurs/erreur-controleur.php';
+require_once __DIR__ . '/controleurs/recits-controleur.php';
 
-    afficherRecits();
+$authentification = new Authentification();
+$vue = new Vue($authentification);
+$controleurErreur = new ControleurErreur($vue);
+try {
+    $controleurRecits = new ControleurRecits($vue);
+    $controleurRecits->afficher();
 
 } catch (Throwable $exception) {
     error_log($exception->getMessage());
 
-    $titrePage = 'Erreur';
-    $messageErreur = 'Impossible de charger les récits.';
-    require __DIR__ . '/Vues/erreur.php';
+    $controleurErreur->afficher('Impossible de charger les récits.');
 }

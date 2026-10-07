@@ -1,13 +1,7 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8" />
-  <title>Récits</title>
-</head>
-<body>
-  <h1>Récits utilisateurs</h1>
+<h1>Récits utilisateurs</h1>
 
   <h2>1. En tant que client, je veux pouvoir consulter les dates</h2>
+  <p> Fait </p>
   <ul>
     <li>Les dates des événements doivent être affichées clairement dans un format lisible (ex : JJ/MM/AAAA).</li>
     <li>Le client peut consulter les dates pour tous les événements à venir.</li>
@@ -68,5 +62,3 @@
     <li>Les informations des employés (nom, rôle, contact) sont modifiables.</li>
     <li>Les changements sont sauvegardés et visibles dans la liste des employés.</li>
   </ul>
-</body>
-</html>

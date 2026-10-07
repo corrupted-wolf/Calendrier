@@ -2,28 +2,33 @@
 
 declare(strict_types=1);
 
-function obtenirRessources(PDO $pdo): array
+require_once __DIR__ . '/modele.php';
+
+class RessourcesModele extends Modele
 {
-    $requete = $pdo->prepare(
-        'SELECT idEvenement, titre, description, lieu, dateDebut, dateFin, statut
-         FROM evenements
-         ORDER BY dateDebut DESC, idEvenement DESC'
-    );
-    $requete->execute();
+    public function obtenirRessources(): array
+    {
+        $requete = $this->executer(
+            'SELECT idEvenement, titre, description, lieu, dateDebut, dateFin, statut
+             FROM evenements
+             ORDER BY dateDebut DESC, idEvenement DESC'
+        );
 
-    return $requete->fetchAll();
-}
-function obtenirRessource(PDO $pdo, int $idEvenement): ?array
-{
-    $requete = $pdo->prepare(
-        'SELECT idEvenement, titre, description, lieu, dateDebut, dateFin, statut
-         FROM evenements
-         WHERE idEvenement = :idEvenement
-         ORDER BY dateDebut DESC, idEvenement DESC'
-    );
-    $requete->execute(['idEvenement' => $idEvenement]);
+        return $requete->fetchAll();
+    }
 
-    $evenement = $requete->fetch();
+    public function obtenirRessource(int $idEvenement): ?array
+    {
+        $requete = $this->executer(
+            'SELECT idEvenement, titre, description, lieu, dateDebut, dateFin, statut
+             FROM evenements
+             WHERE idEvenement = :idEvenement
+             ORDER BY dateDebut DESC, idEvenement DESC',
+            ['idEvenement' => $idEvenement]
+        );
 
-    return $evenement ?: null;
+        $evenement = $requete->fetch();
+
+        return $evenement ?: null;
+    }
 }

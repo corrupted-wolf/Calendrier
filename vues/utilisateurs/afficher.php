@@ -1,5 +1,3 @@
-<?php ob_start(); ?>
-
 <h1><?= htmlspecialchars($utilisateur['nomUtilisateur'] ?? 'Utilisateur', ENT_QUOTES, 'UTF-8') ?></h1>
 
 <article>
@@ -11,9 +9,9 @@
 </article>
 
 <p>
-    <a href="index.php?action=utilisateurs">Retour à la liste</a>
+    <?php if ($idEvenement !== null): ?>
+        <a href="ressource/<?= (int) $idEvenement ?>">Retour à la liste</a>
+    <?php else: ?>
+        <a href="liste">Retour à la liste</a>
+    <?php endif; ?>
 </p>
-
-<?php
-$contenu = ob_get_clean();
-require __DIR__ . '/../gabarit.php';
