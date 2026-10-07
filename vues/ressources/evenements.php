@@ -1,5 +1,3 @@
-<?php ob_start(); ?>
-
 <h1><?= htmlspecialchars($titrePage, ENT_QUOTES, 'UTF-8') ?></h1>
 
 <?php if ($evenements === []): ?>
@@ -8,7 +6,7 @@
     <?php foreach ($evenements as $evenement): ?>
         <article>
             <h2>
-                <a href="index.php?action=ressource&id=<?= (int)($evenement['idEvenement'] ?? 0) ?>">
+                <a href="ressource/<?= (int) ($evenement['idEvenement'] ?? 0) ?>">
                     <?= htmlspecialchars($evenement['titre'], ENT_QUOTES, 'UTF-8') ?>
                 </a>
             </h2>
@@ -26,7 +24,3 @@
         </article>
     <?php endforeach; ?>
 <?php endif; ?>
-
-<?php
-$contenu = ob_get_clean();
-require __DIR__ . '/../gabarit.php';

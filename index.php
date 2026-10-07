@@ -3,128 +3,53 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/config/securite.php';
-demarrerSession();
-
+require_once __DIR__ . '/Services/Authentification.php';
+require_once __DIR__ . '/modeles/ressources-modele.php';
+require_once __DIR__ . '/modeles/utilisateurs-modele.php';
+require_once __DIR__ . '/modeles/utilisateur.php';
+require_once __DIR__ . '/vues/vue.php';
 require_once __DIR__ . '/controleurs/erreur-controleur.php';
+require_once __DIR__ . '/controleurs/ressources-controleur.php';
+require_once __DIR__ . '/controleurs/utilisateur-controleur.php';
+require_once __DIR__ . '/routage/routeur.php';
+
+$authentification = new Authentification();
+$vue = new Vue($authentification);
+$controleurErreur = new ControleurErreur($vue);
 
 try {
     require_once __DIR__ . '/config/database.php';
-    require_once __DIR__ . '/modeles/ressources-modele.php';
-    require_once __DIR__ . '/modeles/utilisateurs-modele.php';
-    require_once __DIR__ . '/controleurs/ressources-controleur.php';
-    require_once __DIR__ . '/controleurs/utilisateur-controleur.php';
 
-    if ($_SERVER['REQUEST_METHOD'] !== 'GET' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
-        afficherErreur('Méthode HTTP non autorisée.', 405);
-        return;
-    }
+    $utilisateurs = new Utilisateur($pdo);
+    $controleurRessources = new ControleurRessources(
+        new RessourcesModele($pdo),
+        $utilisateurs,
+        $vue,
+        $controleurErreur
+    );
+    $controleurUtilisateur = new ControleurUtilisateur(
+        $utilisateurs,
+        $authentification,
+        $vue
+    );
+    $routeur = new Routeur(
+        $controleurRessources,
+        $controleurUtilisateur,
+        $controleurErreur
+    );
 
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        if (!verifierJetonCsrf($_POST['jeton_csrf'] ?? null)) {
-            afficherErreur('Requête refusée.', 403);
-            return;
-        }
-    }
-
-    $action = filter_input(INPUT_GET, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-    $actionsPermises = [
-        'liste',
-        'ressource',
-        'utilisateurs',
-        'utilisateur',
-        'utilisateur-ajouter',
-        'confirmer-suppression',
-        'utilisateur-supprimer',
-    ];
-
-    if ($action === null || !in_array($action, $actionsPermises, true)) {
-        afficherErreur('Action inconnue.', 404);
-        return;
-    }
-
-    switch ($action) {
-        case 'liste':
-            afficherEvenements($pdo);
-            break;
-
-        case 'ressource':
-            $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-            if ($id === false || $id === null || $id < 1) {
-                afficherErreur('Identifiant invalide.', 400);
-                return;
-            }
-            afficherEvenement($pdo, $id);
-            break;
-
-        case 'utilisateurs':
-            listerUtilisateurs($pdo);
-            break;
-
-        case 'utilisateur':
-            $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-            if ($id === false || $id === null || $id < 1) {
-                afficherErreur('Identifiant invalide.', 400);
-                return;
-            }
-            afficherUtilisateur($pdo, $id);
-            break;
-            
-        case 'utilisateur-ajouter':
-            if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-                afficherFormulaireAjouterUtilisateur();
-                break;
-            }
-
-            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-                afficherErreur('Méthode non permise.', 405);
-                break;
-            }
-
-            if (!verifierJetonCsrf($_POST['jeton_csrf'] ?? null)) {
-                afficherErreur('Requête refusée.', 403);
-                break;
-            }
-
-            traiterAjoutUtilisateur($pdo);
-            break;
-
-        case 'confirmer-suppression':
-            if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-                afficherErreur('Méthode non permise.', 405);
-                break;
-            }
-
-            $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-            if ($id === false || $id === null || $id < 1) {
-                afficherErreur('Identifiant invalide.', 400);
-                break;
-            }
-
-            confirmerSuppressionUtilisateur($pdo, $id);
-            break;
-
-        case 'utilisateur-supprimer':
-            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-                afficherErreur('Méthode non permise.', 405);
-                break;
-            }
-
-            if (!verifierJetonCsrf($_POST['jeton_csrf'] ?? null)) {
-                afficherErreur('Requête refusée.', 403);
-                break;
-            }
-
-            $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
-            if ($id === false || $id === null || $id < 1) {
-                afficherErreur('Identifiant invalide.', 400);
-                break;
-            }
-
-            supprimerUtilisateurAction($pdo, $id);
-            break;
-    }
-
+    $routeur->router();
 } catch (Throwable $exception) {
-    error_log($exception->getMessage());
-    afficherErreur('Une erreur est survenue lors du traitement de votre requête.', 500);
+    $statut = in_array($exception->getCode(), [400, 403, 404, 405, 409], true)
+        ? $exception->getCode()
+        : 500;
+    $message = $statut === 500
+        ? 'Une erreur empêche le traitement de la demande.'
+        : $exception->getMessage();
+
+    if ($statut === 500) {
+        error_log($exception->getMessage());
+    }
+
+    $controleurErreur->afficher($message, $statut);
 }

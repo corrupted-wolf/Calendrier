@@ -1,5 +1,3 @@
-<?php ob_start(); ?>
-
 <?php $premierChampErreur = array_key_first($erreurs ?? []); ?>
 
 <h1>Ajouter un utilisateur</h1>
@@ -15,7 +13,7 @@
     </div>
 <?php endif; ?>
 
-<form action="index.php?action=utilisateur-ajouter" method="post">
+<form action="utilisateur-ajouter" method="post">
     <input type="hidden" name="jeton_csrf"
            value="<?= htmlspecialchars(jetonCsrf(), ENT_QUOTES, 'UTF-8') ?>">
 
@@ -66,9 +64,5 @@
     </select>
 
     <button type="submit">Ajouter</button>
-    <a href="index.php?action=utilisateurs">Annuler</a>
+    <a href="liste">Annuler</a>
 </form>
-
-<?php
-$contenu = ob_get_clean();
-require __DIR__ . '/../gabarit.php';

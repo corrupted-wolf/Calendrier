@@ -1,5 +1,3 @@
-<?php ob_start(); ?>
-
 <h1>Confirmer la suppression</h1>
 
 <p>
@@ -15,14 +13,10 @@
     <li>Rôle : <?= htmlspecialchars($utilisateur['role'] ?? '', ENT_QUOTES, 'UTF-8') ?></li>
 </ul>
 
-<form action="index.php?action=utilisateur-supprimer" method="post">
+<form action="utilisateur-supprimer" method="post">
     <input type="hidden" name="jeton_csrf"
            value="<?= htmlspecialchars(jetonCsrf(), ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="id" value="<?= (int) $utilisateur['idUtilisateur'] ?>">
     <button type="submit">Confirmer la suppression</button>
-    <a href="index.php?action=utilisateurs">Annuler</a>
+    <a href="liste">Annuler</a>
 </form>
-
-<?php
-$contenu = ob_get_clean();
-require __DIR__ . '/../gabarit.php';

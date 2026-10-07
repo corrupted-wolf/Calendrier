@@ -4,27 +4,53 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../modeles/ressources-modele.php';
 require_once __DIR__ . '/../modeles/utilisateurs-modele.php';
+require_once __DIR__ . '/../vues/vue.php';
+require_once __DIR__ . '/erreur-controleur.php';
 
-function afficherEvenements(PDO $pdo): void
+class ControleurRessources
 {
-    $evenements = obtenirRessources($pdo);
+    private RessourcesModele $ressources;
+    private UtilisateursModele $utilisateurs;
+    private Vue $vue;
+    private ControleurErreur $erreurs;
 
-    $titrePage = 'Événements';
-
-    require __DIR__ . '/../vues/ressources/evenements.php';
-}
-
-function afficherEvenement(PDO $pdo, int $idEvenement): void
-{
-    $evenement = obtenirRessource($pdo, $idEvenement);
-    if ($evenement === null) {
-        afficherErreur('Événement introuvable.', 404);
-        return;
+    public function __construct(
+        RessourcesModele $ressources,
+        UtilisateursModele $utilisateurs,
+        Vue $vue,
+        ControleurErreur $erreurs
+    ) {
+        $this->ressources = $ressources;
+        $this->utilisateurs = $utilisateurs;
+        $this->vue = $vue;
+        $this->erreurs = $erreurs;
     }
 
-    $utilisateurs = obtenirUtilisateursParEvenement($pdo, $idEvenement);
+    public function index(): void
+    {
+        $this->vue->afficher(
+            'ressources/evenements',
+            ['evenements' => $this->ressources->obtenirRessources()],
+            'Événements'
+        );
+    }
 
-    $titrePage = $evenement['titre'] ?? 'Événement';
-    require __DIR__ . '/../vues/ressources/afficher.php';
+    public function afficher(int $idEvenement): void
+    {
+        $evenement = $this->ressources->obtenirRessource($idEvenement);
+
+        if ($evenement === null) {
+            $this->erreurs->afficher('Événement introuvable.', 404);
+            return;
+        }
+
+        $this->vue->afficher(
+            'ressources/afficher',
+            [
+                'evenement' => $evenement,
+                'utilisateurs' => $this->utilisateurs->obtenirUtilisateursParEvenement($idEvenement),
+            ],
+            $evenement['titre'] ?? 'Événement'
+        );
+    }
 }
-

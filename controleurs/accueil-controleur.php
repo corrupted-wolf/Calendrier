@@ -2,11 +2,23 @@
 
 declare(strict_types=1);
 
-function afficherAccueil(): void
-{
-    $nomProjet = 'Calendrier';
-    $auteur = 'Charles Daigle';
-    $versionPhp = "8.4";
+require_once __DIR__ . '/../vues/vue.php';
 
-    require __DIR__ . '/../Vues/accueil.php';
+class ControleurAccueil
+{
+    private Vue $vue;
+
+    public function __construct(Vue $vue)
+    {
+        $this->vue = $vue;
+    }
+
+    public function afficher(): void
+    {
+        $this->vue->afficher('accueil', [
+            'nomProjet' => 'Calendrier',
+            'auteur' => 'Charles Daigle',
+            'versionPhp' => '8.4',
+        ], 'Calendrier');
+    }
 }

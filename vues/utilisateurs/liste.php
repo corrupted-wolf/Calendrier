@@ -5,7 +5,7 @@
     <h2>Utilisateurs liés</h2>
 
     <p>
-    <a href="index.php?action=utilisateur-ajouter">
+    <a href="utilisateur-ajouter">
         Ajouter un utilisateur
     </a>
     </p>
@@ -15,7 +15,7 @@
         <?php foreach ($utilisateurs as $utilisateur): ?>
             <article>
                 <h3>
-                    <a href="index.php?action=utilisateur&id=<?= (int)($utilisateur['idUtilisateur'] ?? 0) ?>">
+                    <a href="utilisateur/<?= (int) ($utilisateur['idUtilisateur'] ?? 0) ?>?evenement=<?= (int) ($evenement['idEvenement'] ?? 0) ?>">
                         <?= htmlspecialchars($utilisateur['nomUtilisateur'] ?? '', ENT_QUOTES, 'UTF-8') ?>
                     </a>
                 </h3>
@@ -33,7 +33,7 @@
                 <?php endif; ?>
 
                 <p>
-                    <a href="index.php?action=confirmer-suppression&id=<?= (int)($utilisateur['idUtilisateur'] ?? 0) ?>">
+                    <a href="confirmer-suppression/<?= (int) ($utilisateur['idUtilisateur'] ?? 0) ?>">
                         Supprimer
                     </a>
                 </p>
