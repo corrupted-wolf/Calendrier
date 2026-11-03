@@ -1,0 +1,22 @@
+name: Vérifier l'application Laravel
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construire l'image Laravel
+        run: docker build --pull -t calendrier:${{ github.sha }} .
+      - name: Exécuter les tests Laravel
+        run: >-
+          docker run --rm
+          -e APP_ENV=testing
+          -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          -e DB_CONNECTION=sqlite
+          -e DB_DATABASE=:memory:
+          calendrier:${{ github.sha }}
+          php artisan test
