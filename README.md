@@ -1,103 +1,81 @@
 # Calendrier
 
-Application PHP de calendrier permettant d'assigner des personnes à des événements et de gérer les événements enregistrés dans MySQL.
+Application de calendrier construite avec Laravel 12, Blade, Eloquent et MySQL. La structure Docker, les routes, les contrôleurs et les migrations suivent les principes du [chapitre 6 du cours](https://coursinfo.ca/420-5H6/chapitres/chapitre-06/theorie/).
 
----
+## Reconstruire et démarrer avec Docker
 
-## Prérequis
+Prérequis : Docker Desktop doit être installé et démarré.
 
-- Apache 2.4 ou une stack AMP compatible (par exemple AMPPS)
-- PHP 8.x avec les extensions `pdo` et `pdo_mysql` activées
-- MySQL 8.x.x
-- Accès en écriture à la configuration Apache pour déclarer l'alias et les variables d'environnement
+Depuis la racine du projet, dans PowerShell :
 
-Le projet n'utilise pas Composer et ne nécessite aucune compilation.
+1. Préparer le fichier d’environnement s’il n’existe pas encore, puis vérifier les paramètres de `.env` :
 
----
-
-## Installation
-
-### 1. Configurer l'alias Apache
-
-Dans `httpd.conf`, ajouter l'alias en remplaçant `[chemin-absolu]` par le chemin local du projet :
-
-```apache
-Alias /projet "[chemin-absolu]/projet"
-
-<Directory "[chemin-absolu]/projet">
-  Options FollowSymLinks Indexes
-  AllowOverride All
-  Require all granted
-</Directory>
-```
-
-### 2. Reconstruire la base de données
-
-Le script complet de création se trouve dans `database/creationcalendrier.sql`. Pour reconstruire la base depuis zéro :
-
-1. Supprimer la base `calendrier` si elle existe déjà.
-2. Exécuter le script dans MySQL Workbench ou avec le client MySQL :
-
-   ```bash
-   mysql -u root -p < database/creationcalendrier.sql
+   ```powershell
+   if (-not (Test-Path .env)) { Copy-Item .env.example .env }
    ```
 
-Le script crée le schéma `calendrier` ainsi que les tables `Utilisateurs`, `Participants`, `Evenements`, `ParticipantsEvenements` et `Dates`.
+   Pour Docker, `DB_HOST` doit être `db` et `DB_PORT` doit être `3306`. Ajustez au besoin le nom de la base et ses identifiants.
 
-### 3. Configurer la connexion PDO
+2. Construire l’image et démarrer les services :
 
-Le fichier `config/database.php` lit les variables d'environnement. Avec Apache, déclarer ces variables dans la configuration Apache, avant de redémarrer le serveur :
+   ```powershell
+   docker compose up -d --build
+   ```
 
-```apache
-SetEnv DB_HOST "[your value]"
-SetEnv DB_PORT "[your value]"
-SetEnv DB_DATABASE "[your value]"
-SetEnv DB_USERNAME "[your value]"
-SetEnv DB_PASSWORD "[your value]"
+3. Lors de la toute première installation, générer la clé Laravel puis recréer le conteneur pour qu’il recharge `.env` :
+
+   ```powershell
+   docker compose exec app php artisan key:generate
+   docker compose up -d --force-recreate app
+   ```
+
+   Ne régénérez pas cette clé lors des redémarrages normaux.
+
+4. Appliquer les migrations :
+
+   ```powershell
+   docker compose exec app php artisan migrate
+   ```
+
+5. Vérifier les conteneurs et ouvrir [http://localhost:8080](http://localhost:8080) :
+
+   ```powershell
+   docker compose ps
+   ```
+
+Pour redémarrer l’application plus tard, utilisez `docker compose up -d`. Après une modification du `Dockerfile` ou des dépendances Composer, reconstruisez avec `docker compose up -d --build`.
+
+Les migrations sont nécessaires : elles créent les tables de support Laravel et reconnaissent le schéma historique (`Utilisateurs`, `Evenements`, etc.). Si ce schéma existe déjà, elles le conservent et ne suppriment pas les comptes ni les données. Sur une base neuve, elles créent également les tables du calendrier. Le volume `mysql_data` conserve la base entre les redémarrages; n’utilisez pas `docker compose down -v` si vous souhaitez garder les données.
+
+Les données de démonstration peuvent être ajoutées de façon répétable avec :
+
+```powershell
+docker compose exec app php artisan db:seed
 ```
 
-### 3.2 Configurer xdebug
+Le seeder attribue le rôle administrateur au compte `admin` s’il existe, sans changer son mot de passe. Il crée au plus cinq comptes de démonstration (`demo_calendrier`, `alex_martin`, `camille_roy`, `sam_taylor` et `morgan_lee`), sans leur attribuer le rôle administrateur ni les inscrire à un événement. Leur mot de passe local est `CalendrierDemo2026!`.
 
-Activer php_xdebug.dll dans les paramètre php d'Apache et ajoutez :
+Une fois connecté avec un compte administrateur, utilisez **Gestion des comptes** dans la barre de navigation pour créer, modifier et supprimer d’autres comptes. La page est réservée aux administrateurs; elle ne permet pas de modifier ou supprimer son propre compte, ni de supprimer le dernier compte ayant créé des événements.
 
-```{
-  "version": "0.2.0",
-  "configurations": [
-    {
-      "name": "Écouter Xdebug avec AMPPS",
-      "type": "php",
-      "request": "launch",
-      "port": 9003
-    }
-  ]
-}```
+Depuis le détail d’un événement, **Ajouter un participant** affiche les comptes existants, avec leur rôle. L’action ajoute ou retire un compte de cet événement sans créer ni supprimer son compte.
 
-dans le fichier de configuration de php dans la section xdebug
+La liste des événements comprend aussi une recherche par titre, description ou lieu. La recherche JavaScript utilise `GET /evenements/recherche?terme=...` et retourne au plus huit résultats JSON; le terme doit contenir de 2 à 50 caractères. Sans JavaScript, le formulaire recherche directement dans la liste serveur rendue et les liens vers les détails restent fonctionnels.
 
-### 4. Redémarrer Apache
+L’interface est disponible en français et en anglais. Le sélecteur de langue du gabarit commun conserve le choix dans la session; les contenus saisis (titres, descriptions et noms) ne sont pas traduits. Les textes de l’interface se trouvent dans `lang/fr/ui.php` et `lang/en/ui.php`. Les styles responsives sont dans `public/css/app.css`.
 
-Redémarrer Apache après toute modification de `httpd.conf` ou des variables `SetEnv`.
+Les employés et administrateurs peuvent ajouter ou modifier un événement et joindre un résumé de plan facultatif au format `.txt` (maximum 1 Mo). Le détail de l’événement fournit son téléchargement. Le fichier est conservé sur le disque public et seule sa clé de chemin est enregistrée dans `Evenements.planFichier`. Le formulaire de suppression du résumé utilise une requête `DELETE` séparée; il ne supprime pas l’événement.
 
----
+## Organisation
 
-## Démarrage
+- `app/Http/Controllers` : contrôleurs des événements, utilisateurs et connexions
+- `app/Models` : modèles Eloquent adaptés au schéma existant
+- `routes/web.php` : routes Web et protection CSRF Laravel
+- `resources/views` : gabarits Blade en français
+- `database/migrations` et `database/seeders` : schéma et données de démonstration
+- `docker` : configuration Apache du conteneur
 
-1. Démarrer le service MySQL.
-2. Vérifier que la base `calendrier` a été reconstruite et que les variables `DB_*` sont configurées.
-3. Démarrer ou redémarrer Apache.
-4. Ouvrir l'application à l'adresse suivante : [http://localhost/projet/](http://localhost/projet/).
+## Vérification
 
-Les pages principales sont accessibles via les points d'entrée `index.php`, `recit.php` et `ressource.php`.
-
----
-
-## Fonctionnalités principales
-
-- Assignation de personnes à des événements à des dates spécifiques
-- Ajout, modification et suppression d'événements
-
----
-
-## Support
-
-Pour toute question ou problème, merci d'ouvrir une issue sur ce dépôt.
+```powershell
+docker compose exec app php artisan test
+```
