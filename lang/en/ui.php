@@ -123,6 +123,8 @@ return [
         'password_confirmation' => 'Confirm password',
         'name' => 'Name',
         'identifier' => 'Username',
+        'login_invalid' => 'The username or password is incorrect.',
+        'login_locked' => 'Too many failed attempts. Try again in :seconds seconds.',
     ],
     'common' => [
         'no_value' => '—',

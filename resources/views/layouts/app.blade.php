@@ -12,6 +12,7 @@
             <a href="{{ route('evenements.index') }}">{{ __('ui.app.name') }}</a>
             <a href="{{ route('recits.index') }}">{{ __('ui.app.stories') }}</a>
         @auth
+            <a href="{{ route('compte.compte') }}">{{ __('Mon compte') }}</a>
             <span>{{ auth()->user()->nomAffiche() }}</span>
             @can('gerer-comptes')
                 <a href="{{ route('admin.comptes.index') }}">{{ __('ui.app.account_management') }}</a>

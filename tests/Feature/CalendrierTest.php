@@ -34,6 +34,76 @@ class CalendrierTest extends TestCase
             ->assertSee('Salle A');
     }
 
+    public function test_un_utilisateur_connecte_peut_consulter_son_compte(): void
+    {
+        $utilisateur = Utilisateur::create([
+            'nomUtilisateur' => 'compte_personnel',
+            'password' => Hash::make('mot-de-passe-test'),
+            'prenom' => 'Camille',
+            'nom' => 'Roy',
+            'email' => 'camille@example.test',
+            'telephone' => '555-0188',
+            'role' => 'client',
+        ]);
+
+        $this->actingAs($utilisateur)
+            ->get(route('compte.compte'))
+            ->assertOk()
+            ->assertSeeInOrder(['Identifiant', 'compte_personnel', 'Nom', 'Roy', 'Courriel', 'camille@example.test'])
+            ->assertDontSee('Camille')
+            ->assertDontSee('555-0188')
+            ->assertDontSee('Téléphone');
+    }
+
+    public function test_un_client_inscrit_avec_un_courriel_le_conserve_dans_son_compte(): void
+    {
+        $reponse = $this->post(route('inscription.store'), [
+            'nom' => 'Camille Roy',
+            'identifiant' => 'camille_roy',
+            'courriel' => 'camille@example.test',
+            'mot_de_passe' => 'mot-de-passe-test',
+            'mot_de_passe_confirmation' => 'mot-de-passe-test',
+        ]);
+
+        $reponse->assertRedirect(route('evenements.index'));
+        $this->assertAuthenticated();
+        $this->assertDatabaseHas('Utilisateurs', [
+            'nomUtilisateur' => 'camille_roy',
+            'nom' => 'Camille Roy',
+            'email' => 'camille@example.test',
+            'role' => 'client',
+        ]);
+
+        $this->get(route('compte.compte'))
+            ->assertOk()
+            ->assertSee('camille@example.test');
+    }
+
+    public function test_le_compte_n_affiche_pas_une_ligne_courriel_sans_adresse(): void
+    {
+        $utilisateur = Utilisateur::create([
+            'nomUtilisateur' => 'compte_sans_courriel',
+            'password' => Hash::make('mot-de-passe-test'),
+            'prenom' => 'Alex',
+            'nom' => 'Martin',
+            'role' => 'client',
+        ]);
+
+        $this->actingAs($utilisateur)
+            ->get(route('compte.compte'))
+            ->assertOk()
+            ->assertSeeInOrder(['Identifiant', 'compte_sans_courriel', 'Nom', 'Martin'])
+            ->assertDontSee('Alex')
+            ->assertDontSee('Courriel')
+            ->assertDontSee('Téléphone');
+    }
+
+    public function test_un_visiteur_non_connecte_ne_peut_pas_consulter_un_compte(): void
+    {
+        $this->get(route('compte.compte'))
+            ->assertRedirect(route('connexion'));
+    }
+
     public function test_la_langue_est_traduite_et_conservee_en_session(): void
     {
         $createur = $this->creerUtilisateur();
@@ -307,6 +377,40 @@ class CalendrierTest extends TestCase
             ->assertSessionHasErrors('identifiant');
 
         $this->assertGuest();
+    }
+
+    public function test_la_connexion_est_bloquee_apres_trois_tentatives_echouees(): void
+    {
+        $this->creerUtilisateur('client', 'compte_limite');
+
+        foreach (range(1, 3) as $tentative) {
+            $reponse = $this->from('/connexion')->post('/authentifier', [
+                'identifiant' => 'compte_limite',
+                'mot_de_passe' => 'mauvais-mot-de-passe',
+            ]);
+
+            $reponse->assertRedirect('/connexion')
+                ->assertSessionHasErrors('identifiant');
+        }
+
+        $this->from('/connexion')
+            ->post('/authentifier', [
+                'identifiant' => 'compte_limite',
+                'mot_de_passe' => 'mot-de-passe-test',
+            ])
+            ->assertRedirect('/connexion')
+            ->assertSessionHasErrors('identifiant');
+
+        $this->assertGuest();
+
+        $this->travel(61)->seconds();
+
+        $this->post('/authentifier', [
+            'identifiant' => 'compte_limite',
+            'mot_de_passe' => 'mot-de-passe-test',
+        ])->assertRedirect('/liste');
+
+        $this->assertAuthenticated();
     }
 
     public function test_le_detail_d_un_evenement_affiche_ses_participants(): void

@@ -57,6 +57,8 @@ Le seeder attribue le rôle administrateur au compte `admin` s’il existe, sans
 
 Une fois connecté avec un compte administrateur, utilisez **Gestion des comptes** dans la barre de navigation pour créer, modifier et supprimer d’autres comptes. La page est réservée aux administrateurs; elle ne permet pas de modifier ou supprimer son propre compte, ni de supprimer le dernier compte ayant créé des événements.
 
+Chaque utilisateur connecté peut consulter ses propres informations avec le lien **Compte**, servi par la route `compte.compte` (`/compte/compte`).
+
 Depuis le détail d’un événement, **Ajouter un participant** affiche les comptes existants, avec leur rôle. L’action ajoute ou retire un compte de cet événement sans créer ni supprimer son compte.
 
 La liste des événements comprend aussi une recherche par titre, description ou lieu. La recherche JavaScript utilise `GET /evenements/recherche?terme=...` et retourne au plus huit résultats JSON; le terme doit contenir de 2 à 50 caractères. Sans JavaScript, le formulaire recherche directement dans la liste serveur rendue et les liens vers les détails restent fonctionnels.

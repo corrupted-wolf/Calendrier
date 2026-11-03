@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\CompteController as AdminCompteController;
 use App\Http\Controllers\AuthentificationController;
+use App\Http\Controllers\CompteController;
 use App\Http\Controllers\EvenementController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\UtilisateurController;
@@ -50,6 +51,10 @@ Route::middleware(['auth', 'can:gerer-comptes'])->group(function (): void {
 Route::get('/utilisateur/{id}', [UtilisateurController::class, 'show'])
     ->whereNumber('id')
     ->name('utilisateurs.show');
+
+Route::get('/compte/compte', [CompteController::class, 'compte'])
+    ->middleware('auth')
+    ->name('compte.compte');
 
 Route::middleware(['auth', 'can:gerer-comptes'])->group(function (): void {
     Route::prefix('admin/comptes')->name('admin.comptes.')->group(function (): void {

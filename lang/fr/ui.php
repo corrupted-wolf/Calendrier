@@ -122,7 +122,10 @@ return [
         'password' => 'Mot de passe',
         'password_confirmation' => 'Confirmer le mot de passe',
         'name' => 'Nom',
+        'email' => 'Courriel',
         'identifier' => 'Identifiant',
+        'login_invalid' => 'Identifiant ou mot de passe invalide.',
+        'login_locked' => 'Trop de tentatives échouées. Réessayez dans :seconds secondes.',
     ],
     'common' => [
         'no_value' => '—',
