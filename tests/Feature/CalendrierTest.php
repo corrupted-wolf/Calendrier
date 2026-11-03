@@ -5,8 +5,11 @@ namespace Tests\Feature;
 use App\Models\Evenement;
 use App\Models\Participant;
 use App\Models\Utilisateur;
+use Database\Seeders\DemoCalendrierSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CalendrierTest extends TestCase
@@ -29,6 +32,232 @@ class CalendrierTest extends TestCase
             ->assertOk()
             ->assertSee('Réunion de test')
             ->assertSee('Salle A');
+    }
+
+    public function test_la_langue_est_traduite_et_conservee_en_session(): void
+    {
+        $createur = $this->creerUtilisateur();
+        Evenement::create([
+            'titre' => 'Contenu saisi en français',
+            'dateDebut' => '2026-11-10 09:00:00',
+            'statut' => 'planifie',
+            'creePar' => $createur->idUtilisateur,
+        ]);
+
+        $this->from('/liste')
+            ->post(route('locale.update'), ['locale' => 'en'])
+            ->assertRedirect('/liste')
+            ->assertSessionHas('locale', 'en');
+
+        $this->get('/liste')
+            ->assertOk()
+            ->assertSee('<html lang="en">', false)
+            ->assertSee('Search events')
+            ->assertSee('Search')
+            ->assertSee('Contenu saisi en français');
+
+        $this->from('/liste')
+            ->post(route('locale.update'), ['locale' => 'fr'])
+            ->assertRedirect('/liste')
+            ->assertSessionHas('locale', 'fr');
+
+        $this->get('/liste')
+            ->assertOk()
+            ->assertSee('<html lang="fr">', false)
+            ->assertSee('Rechercher un événement');
+    }
+
+    public function test_les_fichiers_de_traduction_partagent_les_memes_cles(): void
+    {
+        $francais = require lang_path('fr/ui.php');
+        $anglais = require lang_path('en/ui.php');
+
+        $aplatir = function (array $traductions, string $prefixe = '') use (&$aplatir): array {
+            $cles = [];
+
+            foreach ($traductions as $cle => $valeur) {
+                $nom = $prefixe === '' ? $cle : "{$prefixe}.{$cle}";
+                $cles = array_merge(
+                    $cles,
+                    is_array($valeur) ? $aplatir($valeur, $nom) : [$nom]
+                );
+            }
+
+            sort($cles);
+
+            return $cles;
+        };
+
+        $this->assertSame($aplatir($francais), $aplatir($anglais));
+    }
+
+    public function test_la_recherche_json_valide_le_terme_et_limite_les_resultats_a_huit(): void
+    {
+        $createur = $this->creerUtilisateur();
+
+        for ($numero = 1; $numero <= 9; $numero++) {
+            Evenement::create([
+                'titre' => "Atelier de recherche {$numero}",
+                'lieu' => 'Salle de recherche',
+                'dateDebut' => '2026-11-10 09:00:00',
+                'statut' => 'planifie',
+                'creePar' => $createur->idUtilisateur,
+            ]);
+        }
+
+        $this->getJson(route('evenements.search', ['terme' => 'recherche']))
+            ->assertOk()
+            ->assertJsonCount(8)
+            ->assertJsonPath('0.titre', 'Atelier de recherche 9')
+            ->assertJsonPath('0.url', route('evenements.show', 9));
+
+        $this->getJson(route('evenements.search', ['terme' => 'x']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('terme');
+
+        $this->getJson(route('evenements.search', ['terme' => str_repeat('a', 51)]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('terme');
+    }
+
+    public function test_la_liste_et_sa_recherche_restent_utilisables_sans_javascript(): void
+    {
+        $createur = $this->creerUtilisateur();
+        Evenement::create([
+            'titre' => 'Atelier côté serveur',
+            'dateDebut' => '2026-11-10 09:00:00',
+            'statut' => 'planifie',
+            'creePar' => $createur->idUtilisateur,
+        ]);
+        Evenement::create([
+            'titre' => 'Réunion sans correspondance',
+            'dateDebut' => '2026-11-11 09:00:00',
+            'statut' => 'planifie',
+            'creePar' => $createur->idUtilisateur,
+        ]);
+
+        $this->get('/liste')
+            ->assertOk()
+            ->assertSee('action="'.route('evenements.index').'"', false)
+            ->assertSee(route('evenements.show', 1))
+            ->assertSee('Atelier côté serveur')
+            ->assertSee('Réunion sans correspondance');
+
+        $this->get('/liste?terme=Atelier')
+            ->assertOk()
+            ->assertSee('Atelier côté serveur')
+            ->assertDontSee('Réunion sans correspondance');
+    }
+
+    public function test_la_recherche_json_retourne_une_liste_vide_sans_correspondance(): void
+    {
+        $this->getJson(route('evenements.search', ['terme' => 'inexistant']))
+            ->assertOk()
+            ->assertExactJson([]);
+    }
+
+    public function test_un_evenement_peut_televerser_remplacer_telecharger_et_supprimer_son_resume(): void
+    {
+        Storage::fake('public');
+        $employe = $this->creerUtilisateur('employe', 'employe_test');
+
+        $this->actingAs($employe)
+            ->get(route('evenements.create'))
+            ->assertOk()
+            ->assertSee('enctype="multipart/form-data"', false);
+
+        $this->post(route('evenements.store'), [
+            'titre' => 'Événement avec résumé',
+            'description' => 'Description conservée.',
+            'lieu' => 'Salle A',
+            'dateDebut' => '2026-11-10T09:00',
+            'dateFin' => '',
+            'statut' => 'planifie',
+            'plan' => UploadedFile::fake()->createWithContent('plan.txt', 'Voici le plan initial.'),
+        ])->assertRedirect(route('evenements.show', 1));
+
+        $evenement = Evenement::findOrFail(1);
+        $cheminInitial = $evenement->planFichier;
+        $this->assertNotNull($cheminInitial);
+        Storage::disk('public')->assertExists($cheminInitial);
+        $this->assertDatabaseHas('Evenements', [
+            'idEvenement' => $evenement->idEvenement,
+            'planFichier' => $cheminInitial,
+        ]);
+
+        $this->get(route('evenements.show', $evenement->idEvenement))
+            ->assertOk()
+            ->assertSee(__('ui.events.download_plan'));
+        $this->get(route('evenements.plan.download', $evenement->idEvenement))
+            ->assertOk()
+            ->assertDownload("resume-evenement-{$evenement->idEvenement}.txt");
+
+        $this->get(route('evenements.edit', $evenement->idEvenement))
+            ->assertOk()
+            ->assertSee('Événement avec résumé')
+            ->assertSee(__('ui.events.delete_plan'))
+            ->assertSee('id="formulaire-suppression-plan"', false)
+            ->assertSee('form="formulaire-suppression-plan"', false);
+
+        $this->put(route('evenements.update', $evenement->idEvenement), [
+            'titre' => 'Événement modifié',
+            'description' => 'Description modifiée.',
+            'lieu' => 'Salle B',
+            'dateDebut' => '2026-11-10T10:00',
+            'dateFin' => '',
+            'statut' => 'en_cours',
+        ])->assertRedirect(route('evenements.show', $evenement->idEvenement));
+
+        $evenement->refresh();
+        $this->assertSame($cheminInitial, $evenement->planFichier);
+        Storage::disk('public')->assertExists($cheminInitial);
+
+        $this->put(route('evenements.update', $evenement->idEvenement), [
+            'titre' => 'Événement remplacé',
+            'dateDebut' => '2026-11-10T11:00',
+            'dateFin' => '',
+            'statut' => 'planifie',
+            'plan' => UploadedFile::fake()->createWithContent('nouveau-plan.txt', 'Voici le nouveau plan.'),
+        ])->assertRedirect(route('evenements.show', $evenement->idEvenement));
+
+        $evenement->refresh();
+        $nouveauChemin = $evenement->planFichier;
+        $this->assertNotSame($cheminInitial, $nouveauChemin);
+        Storage::disk('public')->assertMissing($cheminInitial);
+        Storage::disk('public')->assertExists($nouveauChemin);
+
+        $this->delete(route('evenements.plan.destroy', $evenement->idEvenement))
+            ->assertRedirect(route('evenements.edit', $evenement->idEvenement));
+
+        $evenement->refresh();
+        $this->assertNull($evenement->planFichier);
+        Storage::disk('public')->assertMissing($nouveauChemin);
+        $this->assertDatabaseHas('Evenements', ['idEvenement' => $evenement->idEvenement]);
+    }
+
+    public function test_le_resume_refuse_les_fichiers_invalides_et_trop_volumineux(): void
+    {
+        Storage::fake('public');
+        $employe = $this->creerUtilisateur('employe', 'employe_test');
+
+        $this->actingAs($employe)
+            ->post(route('evenements.store'), [
+                'titre' => 'Fichier invalide',
+                'dateDebut' => '2026-11-10T09:00',
+                'statut' => 'planifie',
+                'plan' => UploadedFile::fake()->createWithContent('document.pdf', 'Ce n’est pas un texte.'),
+            ])
+            ->assertSessionHasErrors('plan');
+
+        $this->post(route('evenements.store'), [
+            'titre' => 'Fichier trop volumineux',
+            'dateDebut' => '2026-11-10T09:00',
+            'statut' => 'planifie',
+            'plan' => UploadedFile::fake()->create('plan.txt', 1025, 'text/plain'),
+        ])->assertSessionHasErrors('plan');
+
+        $this->assertDatabaseMissing('Evenements', ['titre' => 'Fichier invalide']);
+        $this->assertDatabaseMissing('Evenements', ['titre' => 'Fichier trop volumineux']);
     }
 
     public function test_ancienne_page_recits_redirige_vers_sa_vue_blade(): void
@@ -100,6 +329,7 @@ class CalendrierTest extends TestCase
 
     public function test_un_utilisateur_qui_a_cree_un_evenement_ne_peut_pas_etre_supprime(): void
     {
+        $administrateur = $this->creerUtilisateur('administrateur', 'admin_test');
         $createur = $this->creerUtilisateur();
         Evenement::create([
             'titre' => 'Événement conservé',
@@ -108,7 +338,8 @@ class CalendrierTest extends TestCase
             'creePar' => $createur->idUtilisateur,
         ]);
 
-        $this->post('/utilisateur-supprimer', ['id' => $createur->idUtilisateur])
+        $this->actingAs($administrateur)
+            ->post('/utilisateur-supprimer', ['id' => $createur->idUtilisateur])
             ->assertStatus(409);
 
         $this->assertDatabaseHas('Utilisateurs', [
@@ -116,13 +347,192 @@ class CalendrierTest extends TestCase
         ]);
     }
 
-    private function creerUtilisateur(): Utilisateur
+    public function test_un_administrateur_peut_creer_modifier_et_supprimer_un_compte(): void
+    {
+        $administrateur = $this->creerUtilisateur('administrateur', 'admin_test');
+        $motDePasse = 'mot-de-passe-test';
+
+        $this->actingAs($administrateur)
+            ->get(route('admin.comptes.index'))
+            ->assertOk()
+            ->assertSee('Gestion des comptes')
+            ->assertSee('Créer un compte');
+
+        $this->post(route('admin.comptes.store'), [
+            'nomUtilisateur' => 'compte_a_gerer',
+            'password' => $motDePasse,
+            'password_confirmation' => $motDePasse,
+            'prenom' => 'Avant',
+            'nom' => 'Modification',
+            'email' => 'compte@example.test',
+            'telephone' => '555-0199',
+            'role' => 'client',
+        ])->assertRedirect(route('admin.comptes.index'));
+
+        $compte = Utilisateur::where('nomUtilisateur', 'compte_a_gerer')->firstOrFail();
+        $hachageInitial = $compte->password;
+        $this->assertTrue(Hash::check($motDePasse, $hachageInitial));
+
+        $this->get(route('admin.comptes.edit', $compte->idUtilisateur))
+            ->assertOk()
+            ->assertSee('value="Avant"', false);
+
+        $this->put(route('admin.comptes.update', $compte->idUtilisateur), [
+            'nomUtilisateur' => 'compte_a_gerer',
+            'prenom' => 'Après',
+            'nom' => 'Modification',
+            'email' => 'compte@example.test',
+            'telephone' => '555-0199',
+            'role' => 'employe',
+        ])->assertRedirect(route('admin.comptes.index'));
+
+        $compte->refresh();
+        $this->assertSame('Après', $compte->prenom);
+        $this->assertSame('employe', $compte->role);
+        $this->assertSame($hachageInitial, $compte->password);
+
+        $this->get(route('admin.comptes.confirm-delete', $compte->idUtilisateur))
+            ->assertOk()
+            ->assertSee('Cette action est irréversible.');
+        $this->delete(route('admin.comptes.destroy', $compte->idUtilisateur))
+            ->assertRedirect(route('admin.comptes.index'));
+
+        $this->assertDatabaseMissing('Utilisateurs', [
+            'idUtilisateur' => $compte->idUtilisateur,
+        ]);
+    }
+
+    public function test_la_gestion_des_comptes_est_reservee_aux_administrateurs(): void
+    {
+        $client = $this->creerUtilisateur();
+
+        $this->actingAs($client)
+            ->get(route('admin.comptes.index'))
+            ->assertForbidden();
+
+        $this->post('/utilisateur-ajouter', [
+            'nomUtilisateur' => 'compte_interdit',
+            'password' => 'mot-de-passe-test',
+            'role' => 'administrateur',
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('Utilisateurs', ['nomUtilisateur' => 'compte_interdit']);
+    }
+
+    public function test_un_administrateur_ne_peut_pas_modifier_ou_supprimer_son_propre_compte(): void
+    {
+        $administrateur = $this->creerUtilisateur('administrateur', 'admin_test');
+
+        $this->actingAs($administrateur)
+            ->get(route('admin.comptes.edit', $administrateur->idUtilisateur))
+            ->assertForbidden();
+
+        $this->delete(route('admin.comptes.destroy', $administrateur->idUtilisateur))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('Utilisateurs', [
+            'idUtilisateur' => $administrateur->idUtilisateur,
+            'role' => 'administrateur',
+        ]);
+    }
+
+    public function test_le_seeder_attribue_le_role_admin_sans_remplacer_son_mot_de_passe(): void
+    {
+        $administrateur = $this->creerUtilisateur('client', 'admin');
+        $hachageInitial = $administrateur->password;
+        $evenement = Evenement::create([
+            'titre' => 'Événement avant seeder',
+            'dateDebut' => '2026-11-10 09:00:00',
+            'statut' => 'planifie',
+            'creePar' => $administrateur->idUtilisateur,
+        ]);
+        $ancienParticipant = Participant::create(['username' => 'Alex Martin']);
+        $evenement->participants()->attach($ancienParticipant->idParticipant);
+
+        $this->seed(DemoCalendrierSeeder::class);
+
+        $administrateur->refresh();
+        $this->assertSame('administrateur', $administrateur->role);
+        $this->assertSame($hachageInitial, $administrateur->password);
+        $this->assertDatabaseMissing('Participants', ['idParticipant' => $ancienParticipant->idParticipant]);
+        $this->assertDatabaseMissing('ParticipantsEvenements', [
+            'idEvenement' => $evenement->idEvenement,
+            'idParticipant' => $ancienParticipant->idParticipant,
+        ]);
+
+        foreach (['alex_martin', 'camille_roy', 'sam_taylor', 'morgan_lee', 'demo_calendrier'] as $nomUtilisateur) {
+            $compte = Utilisateur::where('nomUtilisateur', $nomUtilisateur)->firstOrFail();
+            $this->assertNotSame('administrateur', $compte->role);
+            $this->assertDatabaseMissing('Participants', ['idUtilisateur' => $compte->idUtilisateur]);
+        }
+
+        $this->assertSame(5, Utilisateur::query()
+            ->whereIn('nomUtilisateur', [
+                'alex_martin',
+                'camille_roy',
+                'sam_taylor',
+                'morgan_lee',
+                'demo_calendrier',
+            ])
+            ->count());
+    }
+
+    public function test_un_administrateur_peut_ajouter_et_retirer_un_compte_comme_participant(): void
+    {
+        $administrateur = $this->creerUtilisateur('administrateur', 'admin_test');
+        $utilisateur = $this->creerUtilisateur('employe', 'employe_test');
+        $client = $this->creerUtilisateur('client', 'client_test');
+        $evenement = Evenement::create([
+            'titre' => 'Événement participants',
+            'dateDebut' => '2026-11-10 09:00:00',
+            'statut' => 'planifie',
+            'creePar' => $administrateur->idUtilisateur,
+        ]);
+
+        $this->actingAs($administrateur)
+            ->get(route('evenements.participants', $evenement->idEvenement))
+            ->assertOk()
+            ->assertSee('employe_test')
+            ->assertSee('Employé')
+            ->assertSee('client_test')
+            ->assertSee('Client')
+            ->assertSee('Administrateur');
+
+        $this->post(route('evenements.participants.store', $evenement->idEvenement), [
+            'idUtilisateur' => $utilisateur->idUtilisateur,
+        ])->assertRedirect(route('evenements.show', $evenement->idEvenement));
+
+        $participant = Participant::where('idUtilisateur', $utilisateur->idUtilisateur)->firstOrFail();
+        $this->assertDatabaseHas('ParticipantsEvenements', [
+            'idEvenement' => $evenement->idEvenement,
+            'idParticipant' => $participant->idParticipant,
+        ]);
+
+        $this->post(route('evenements.participants.store', $evenement->idEvenement), [
+            'idUtilisateur' => $utilisateur->idUtilisateur,
+        ])->assertRedirect(route('evenements.show', $evenement->idEvenement));
+        $this->assertSame(1, $evenement->participants()->count());
+
+        $this->delete(route('evenements.participants.destroy', [
+            $evenement->idEvenement,
+            $utilisateur->idUtilisateur,
+        ]))->assertRedirect(route('evenements.show', $evenement->idEvenement));
+
+        $this->assertDatabaseMissing('ParticipantsEvenements', [
+            'idEvenement' => $evenement->idEvenement,
+            'idParticipant' => $participant->idParticipant,
+        ]);
+        $this->assertDatabaseHas('Utilisateurs', ['idUtilisateur' => $utilisateur->idUtilisateur]);
+        $this->assertDatabaseHas('Participants', ['idParticipant' => $participant->idParticipant]);
+    }
+
+    private function creerUtilisateur(string $role = 'client', string $nomUtilisateur = 'testeur'): Utilisateur
     {
         return Utilisateur::create([
-            'nomUtilisateur' => 'testeur',
+            'nomUtilisateur' => $nomUtilisateur,
             'password' => Hash::make('mot-de-passe-test'),
             'nom' => 'Utilisateur test',
-            'role' => 'client',
+            'role' => $role,
         ]);
     }
 }

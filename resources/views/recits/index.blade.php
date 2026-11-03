@@ -57,7 +57,10 @@
     <h2>8. Gérer les utilisateurs</h2>
     <p>Fait</p>
     <ul>
-        <li>Les administrateurs peuvent créer et supprimer des comptes utilisateurs.</li>
+        <li>La page « Gestion des comptes » est réservée aux administrateurs.</li>
+        <li>Les administrateurs peuvent créer, modifier et supprimer les autres comptes.</li>
+        <li>Les mots de passe sont hachés et peuvent être conservés lors d’une modification.</li>
+        <li>Un administrateur ne peut pas modifier ou supprimer son propre compte.</li>
         <li>Les rôles client, employé et administrateur sont pris en charge.</li>
     </ul>
 

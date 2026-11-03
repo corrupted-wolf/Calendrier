@@ -53,7 +53,17 @@ Les données de démonstration peuvent être ajoutées de façon répétable ave
 docker compose exec app php artisan db:seed
 ```
 
-Le compte local de démonstration est `demo_calendrier` / `CalendrierDemo2026!`.
+Le seeder attribue le rôle administrateur au compte `admin` s’il existe, sans changer son mot de passe. Il crée au plus cinq comptes de démonstration (`demo_calendrier`, `alex_martin`, `camille_roy`, `sam_taylor` et `morgan_lee`), sans leur attribuer le rôle administrateur ni les inscrire à un événement. Leur mot de passe local est `CalendrierDemo2026!`.
+
+Une fois connecté avec un compte administrateur, utilisez **Gestion des comptes** dans la barre de navigation pour créer, modifier et supprimer d’autres comptes. La page est réservée aux administrateurs; elle ne permet pas de modifier ou supprimer son propre compte, ni de supprimer le dernier compte ayant créé des événements.
+
+Depuis le détail d’un événement, **Ajouter un participant** affiche les comptes existants, avec leur rôle. L’action ajoute ou retire un compte de cet événement sans créer ni supprimer son compte.
+
+La liste des événements comprend aussi une recherche par titre, description ou lieu. La recherche JavaScript utilise `GET /evenements/recherche?terme=...` et retourne au plus huit résultats JSON; le terme doit contenir de 2 à 50 caractères. Sans JavaScript, le formulaire recherche directement dans la liste serveur rendue et les liens vers les détails restent fonctionnels.
+
+L’interface est disponible en français et en anglais. Le sélecteur de langue du gabarit commun conserve le choix dans la session; les contenus saisis (titres, descriptions et noms) ne sont pas traduits. Les textes de l’interface se trouvent dans `lang/fr/ui.php` et `lang/en/ui.php`. Les styles responsives sont dans `public/css/app.css`.
+
+Les employés et administrateurs peuvent ajouter ou modifier un événement et joindre un résumé de plan facultatif au format `.txt` (maximum 1 Mo). Le détail de l’événement fournit son téléchargement. Le fichier est conservé sur le disque public et seule sa clé de chemin est enregistrée dans `Evenements.planFichier`. Le formulaire de suppression du résumé utilise une requête `DELETE` séparée; il ne supprime pas l’événement.
 
 ## Organisation
 

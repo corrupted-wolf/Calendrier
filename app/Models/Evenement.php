@@ -22,6 +22,7 @@ class Evenement extends Model
         'dateFin',
         'statut',
         'creePar',
+        'planFichier',
     ];
 
     protected function casts(): array

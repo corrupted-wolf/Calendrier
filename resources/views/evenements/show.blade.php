@@ -3,24 +3,38 @@
 @section('title', $evenement->titre)
 
 @section('content')
-    <p><a href="{{ route('evenements.index') }}">Retour aux événements</a></p>
+    <p><a href="{{ route('evenements.index') }}">{{ __('ui.events.back') }}</a></p>
 
     <article>
         <h1>{{ $evenement->titre }}</h1>
+        @can('gerer-evenements')
+            <p><a href="{{ route('evenements.edit', $evenement->idEvenement) }}">{{ __('ui.events.edit') }}</a></p>
+        @endcan
         @if ($evenement->description)
             <p>{{ $evenement->description }}</p>
         @endif
         <ul>
-            <li><strong>Lieu :</strong> {{ $evenement->lieu ?? '—' }}</li>
-            <li><strong>Date de début :</strong> {{ $evenement->dateDebut->format('Y-m-d H:i') }}</li>
-            <li><strong>Date de fin :</strong> {{ $evenement->dateFin?->format('Y-m-d H:i') ?? '—' }}</li>
-            <li><strong>Statut :</strong> {{ $evenement->statut }}</li>
+            <li><strong>{{ __('ui.events.location') }} :</strong> {{ $evenement->lieu ?? __('ui.common.no_value') }}</li>
+            <li><strong>{{ __('ui.events.start_date') }} :</strong> {{ $evenement->dateDebut->format('Y-m-d H:i') }}</li>
+            <li><strong>{{ __('ui.events.end_date') }} :</strong> {{ $evenement->dateFin?->format('Y-m-d H:i') ?? __('ui.common.no_value') }}</li>
+            <li><strong>{{ __('ui.events.status') }} :</strong> {{ $evenement->statut }}</li>
         </ul>
+        @if ($evenement->planFichier)
+            <section aria-labelledby="resume-evenement">
+                <h2 id="resume-evenement">{{ __('ui.events.plan_title') }}</h2>
+                <p>{{ __('ui.events.plan_available') }}</p>
+                <a href="{{ route('evenements.plan.download', $evenement->idEvenement) }}">
+                    {{ __('ui.events.download_plan') }}
+                </a>
+            </section>
+        @endif
     </article>
 
     <section>
-        <h2>Participants</h2>
-        <p><a href="{{ route('utilisateurs.create') }}">Ajouter un utilisateur</a></p>
+        <h2>{{ __('ui.participants.title') }}</h2>
+        @can('gerer-comptes')
+            <p><a href="{{ route('evenements.participants', $evenement->idEvenement) }}">{{ __('ui.participants.add') }}</a></p>
+        @endcan
         @forelse ($evenement->participants as $participant)
             <article>
                 <h3>
@@ -36,21 +50,23 @@
                     <p>{{ trim(($participant->utilisateur->prenom ?? '').' '.($participant->utilisateur->nom ?? '')) }}</p>
                 @endif
                 @if ($participant->email)
-                    <p>Email : {{ $participant->email }}</p>
+                    <p>{{ __('ui.accounts.email') }} : {{ $participant->email }}</p>
                 @endif
                 @if ($participant->telephone)
-                    <p>Téléphone : {{ $participant->telephone }}</p>
+                    <p>{{ __('ui.accounts.phone') }} : {{ $participant->telephone }}</p>
                 @endif
                 @if ($participant->utilisateur)
-                    <p>
-                        <a href="{{ route('utilisateurs.confirm-delete', $participant->utilisateur->idUtilisateur) }}">
-                            Supprimer
-                        </a>
-                    </p>
+                    @can('gerer-comptes')
+                        <form action="{{ route('evenements.participants.destroy', [$evenement->idEvenement, $participant->utilisateur->idUtilisateur]) }}" method="post">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit">{{ __('ui.participants.remove') }}</button>
+                        </form>
+                    @endcan
                 @endif
             </article>
         @empty
-            <p>Aucun participant n'est lié à cet événement.</p>
+            <p>{{ __('ui.participants.none_for_event') }}</p>
         @endforelse
     </section>
 @endsection

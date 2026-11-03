@@ -14,6 +14,22 @@ class DemoCalendrierSeeder extends Seeder
 {
     public function run(): void
     {
+        Utilisateur::query()
+            ->where('nomUtilisateur', 'admin')
+            ->update(['role' => 'administrateur']);
+
+        $anciensParticipantsDemo = Participant::query()
+            ->whereNull('idUtilisateur')
+            ->whereIn('username', ['Alex Martin', 'Camille Roy', 'Sam Taylor', 'Morgan Lee'])
+            ->pluck('idParticipant');
+
+        if ($anciensParticipantsDemo->isNotEmpty()) {
+            DB::table('ParticipantsEvenements')
+                ->whereIn('idParticipant', $anciensParticipantsDemo)
+                ->delete();
+            Participant::query()->whereIn('idParticipant', $anciensParticipantsDemo)->delete();
+        }
+
         $createur = Utilisateur::firstOrCreate(
             ['nomUtilisateur' => 'demo_calendrier'],
             [
@@ -22,6 +38,51 @@ class DemoCalendrierSeeder extends Seeder
                 'role' => 'client',
             ]
         );
+
+        $comptesDemo = [
+            [
+                'nomUtilisateur' => 'alex_martin',
+                'prenom' => 'Alex',
+                'nom' => 'Martin',
+                'email' => 'alex.martin@example.test',
+                'telephone' => '555-0101',
+                'role' => 'client',
+            ],
+            [
+                'nomUtilisateur' => 'camille_roy',
+                'prenom' => 'Camille',
+                'nom' => 'Roy',
+                'email' => 'camille.roy@example.test',
+                'telephone' => '555-0102',
+                'role' => 'client',
+            ],
+            [
+                'nomUtilisateur' => 'sam_taylor',
+                'prenom' => 'Sam',
+                'nom' => 'Taylor',
+                'email' => 'sam.taylor@example.test',
+                'telephone' => '555-0103',
+                'role' => 'employe',
+            ],
+            [
+                'nomUtilisateur' => 'morgan_lee',
+                'prenom' => 'Morgan',
+                'nom' => 'Lee',
+                'email' => 'morgan.lee@example.test',
+                'telephone' => '555-0104',
+                'role' => 'employe',
+            ],
+        ];
+
+        foreach ($comptesDemo as $donnees) {
+            Utilisateur::firstOrCreate(
+                ['nomUtilisateur' => $donnees['nomUtilisateur']],
+                [
+                    ...$donnees,
+                    'password' => Hash::make('CalendrierDemo2026!'),
+                ]
+            );
+        }
 
         $evenements = [
             [
@@ -52,35 +113,6 @@ class DemoCalendrierSeeder extends Seeder
                 ['titre' => $donnees['titre']],
                 [...$donnees, 'statut' => 'planifie', 'creePar' => $createur->idUtilisateur]
             );
-        }
-
-        $participants = [
-            ['username' => 'Alex Martin', 'email' => 'alex.martin@example.test', 'telephone' => '555-0101'],
-            ['username' => 'Camille Roy', 'email' => 'camille.roy@example.test', 'telephone' => '555-0102'],
-            ['username' => 'Sam Taylor', 'email' => 'sam.taylor@example.test', 'telephone' => '555-0103'],
-            ['username' => 'Morgan Lee', 'email' => 'morgan.lee@example.test', 'telephone' => '555-0104'],
-        ];
-
-        foreach ($participants as $donnees) {
-            Participant::firstOrCreate(
-                ['username' => $donnees['username']],
-                $donnees
-            );
-        }
-
-        $affectations = [
-            ['Atelier de planification', 'Alex Martin'],
-            ['Atelier de planification', 'Camille Roy'],
-            ['Déjeuner d’équipe', 'Alex Martin'],
-            ['Déjeuner d’équipe', 'Sam Taylor'],
-            ['Réunion de projet', 'Camille Roy'],
-            ['Réunion de projet', 'Morgan Lee'],
-        ];
-
-        foreach ($affectations as [$titre, $nomParticipant]) {
-            $evenement = Evenement::where('titre', $titre)->firstOrFail();
-            $participant = Participant::where('username', $nomParticipant)->firstOrFail();
-            $evenement->participants()->syncWithoutDetaching([$participant->idParticipant]);
         }
 
         foreach (['2026-11-10', '2026-11-12', '2026-11-17'] as $date) {
