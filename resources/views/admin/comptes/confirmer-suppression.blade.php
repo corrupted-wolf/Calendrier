@@ -3,6 +3,7 @@
 @section('title', __('ui.accounts.delete'))
 
 @section('content')
+    {{-- Étape de confirmation avant Admin\CompteController@destroy. --}}
     <h1>{{ __('ui.accounts.delete') }}</h1>
 
     @if ($errors->any())

@@ -1,5 +1,6 @@
 FROM php:8.2-apache
 
+# Installe les extensions PHP requises, puis supprime les index apt de l'image finale.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libonig-dev libsqlite3-dev libxml2-dev unzip \
     && docker-php-ext-install dom mbstring pdo_mysql pdo_sqlite xml \

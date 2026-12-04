@@ -3,6 +3,7 @@
 @section('title', $methode === 'POST' ? __('ui.events.create') : __('ui.events.edit'))
 
 @section('content')
+    {{-- Même formulaire pour créer ou modifier; action et méthode viennent du contrôleur. --}}
     <p><a href="{{ $evenement->exists ? route('evenements.show', $evenement->idEvenement) : route('evenements.index') }}">
         {{ __('ui.events.back') }}
     </a></p>
@@ -19,6 +20,7 @@
         </div>
     @endif
 
+    {{-- La suppression du fichier est une action distincte de l'enregistrement de l'événement. --}}
     @if ($evenement->planFichier)
         <form id="formulaire-suppression-plan"
               action="{{ route('evenements.plan.destroy', $evenement->idEvenement) }}" method="post">

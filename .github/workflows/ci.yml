@@ -7,8 +7,23 @@ on:
 jobs:
   verifier:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer les dépendances frontend
+        run: npm ci
+      # Les tests d'interface et la compilation sont exécutés avant les tests Laravel.
+      - name: Tester les pages React
+        run: npm test
+      - name: Compiler React et les ressources frontend
+        run: npm run build
       - name: Construire l'image Laravel
         run: docker build --pull -t calendrier:${{ github.sha }} .
       - name: Exécuter les tests Laravel
@@ -18,5 +33,49 @@ jobs:
           -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
           -e DB_CONNECTION=sqlite
           -e DB_DATABASE=:memory:
+          -e DB_URL=
+          -e CACHE_STORE=array
+          -e MAIL_MAILER=array
+          -e QUEUE_CONNECTION=sync
+          -e SESSION_DRIVER=array
           calendrier:${{ github.sha }}
           php artisan test
+      - name: Construire l'image Docker de production Render
+        run: docker build --pull --file Dockerfile.prod --tag calendrier-prod:${{ github.sha }} .
+      - name: Vérifier le démarrage et le port de l'image Render
+        run: |
+          docker run --detach --name calendrier-prod-smoke \
+            --publish 10000:10000 \
+            --env APP_ENV=production \
+            --env APP_DEBUG=false \
+            --env APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            --env APP_URL=https://calendrier.example.test \
+            --env DB_CONNECTION=sqlite \
+            --env DB_DATABASE=/tmp/calendrier-smoke.sqlite \
+            --env DB_URL= \
+            --env CACHE_STORE=array \
+            --env SESSION_DRIVER=array \
+            --env SESSION_SECURE_COOKIE=true \
+            --env QUEUE_CONNECTION=sync \
+            --env LOG_CHANNEL=stderr \
+            --env LOG_LEVEL=warning \
+            --entrypoint sh \
+            calendrier-prod:${{ github.sha }} \
+            -c 'touch /tmp/calendrier-smoke.sqlite && chmod 666 /tmp/calendrier-smoke.sqlite && exec sh /var/www/html/docker/entrypoint-prod.sh'
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:10000/up \
+              && curl --fail --silent --output /dev/null http://127.0.0.1:10000/liste \
+              && test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:10000/compte/compte)" = "302" \
+              && test "$(curl --silent --dump-header "$RUNNER_TEMP/session-headers.txt" --output /dev/null --write-out '%{http_code}' http://127.0.0.1:10000/connexion)" = "200" \
+              && grep --extended-regexp --ignore-case --quiet '^Set-Cookie:.*; secure(;|$)' "$RUNNER_TEMP/session-headers.txt" \
+              && test "$(curl --silent --output "$RUNNER_TEMP/not-found.html" --write-out '%{http_code}' http://127.0.0.1:10000/__not-found-smoke)" = "404" \
+              && ! grep --extended-regexp --ignore-case --quiet 'APP_KEY|SQLSTATE|Stack trace|/var/www/html' "$RUNNER_TEMP/not-found.html"; then
+              echo "Production image is healthy; guest access, secure cookies, and generic errors are verified."
+              docker rm --force calendrier-prod-smoke
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs calendrier-prod-smoke
+          docker rm --force calendrier-prod-smoke
+          exit 1

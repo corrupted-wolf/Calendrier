@@ -1,0 +1,31 @@
+# Compile Vite/React assets separately so Node.js is not included in production.
+FROM node:22-alpine AS frontend
+
+WORKDIR /workspace
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY vite.config.js ./
+COPY resources ./resources
+COPY public ./public
+RUN npm run build
+
+FROM php:8.2-apache
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates git libicu-dev libonig-dev libsqlite3-dev libxml2-dev unzip \
+    && docker-php-ext-install dom intl mbstring pdo_mysql pdo_sqlite xml \
+    && a2enmod rewrite \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
+WORKDIR /var/www/html
+COPY . .
+# Copy only the compiled assets from the Node.js build stage.
+COPY --from=frontend /workspace/public/build ./public/build
+
+RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader \
+    && chown -R www-data:www-data storage bootstrap/cache
+
+EXPOSE 10000
+CMD ["sh", "/var/www/html/docker/entrypoint-prod.sh"]

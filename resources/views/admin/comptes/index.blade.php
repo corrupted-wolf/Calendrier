@@ -3,6 +3,7 @@
 @section('title', __('ui.accounts.title'))
 
 @section('content')
+    {{-- Liste paginée alimentée par Admin\CompteController@index. --}}
     <h1>{{ __('ui.accounts.title') }}</h1>
     <p><a href="{{ route('admin.comptes.create') }}">{{ __('ui.accounts.create') }}</a></p>
 

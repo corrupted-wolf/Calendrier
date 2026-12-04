@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Participant extends Model
 {
+    // Un participant peut être lié à un compte ou représenter un invité.
     protected $table = 'Participants';
 
     protected $primaryKey = 'idParticipant';
@@ -28,6 +29,7 @@ class Participant extends Model
 
     public function evenements(): BelongsToMany
     {
+        // La date d'inscription est stockée sur la table de liaison.
         return $this->belongsToMany(
             Evenement::class,
             'ParticipantsEvenements',

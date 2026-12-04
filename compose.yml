@@ -1,4 +1,12 @@
 services:
+  # Service optionnel pour exécuter npm dans un conteneur Node isolé.
+  node:
+    image: node:22-alpine
+    profiles: ['frontend']
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+
   app:
     build: .
     ports:
@@ -12,15 +20,16 @@ services:
       db:
         condition: service_healthy
 
+  # Base locale de développement; l'application se connecte à l'hôte défini par DB_HOST.
   db:
     image: mysql:8.4
     ports:
       - '3308:3306'
     environment:
-      MYSQL_DATABASE: ${DB_DATABASE}
-      MYSQL_USER: ${DB_USERNAME}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${LOCAL_DB_DATABASE:-calendrier_local}
+      MYSQL_USER: ${LOCAL_DB_USERNAME:-calendrier_local}
+      MYSQL_PASSWORD: ${LOCAL_DB_PASSWORD:-change-local-me}
+      MYSQL_ROOT_PASSWORD: ${LOCAL_DB_ROOT_PASSWORD:-change-root-me}
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:

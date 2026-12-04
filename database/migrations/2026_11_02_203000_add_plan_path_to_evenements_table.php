@@ -8,6 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Le fichier est stocké sur le disque; la base ne conserve que son chemin.
         Schema::table('Evenements', function (Blueprint $table): void {
             $table->string('planFichier')->nullable();
         });

@@ -8,6 +8,7 @@ abstract class TestCase extends BaseTestCase
 {
     public function createApplication()
     {
+        // Force une configuration isolée même si l'environnement local utilise MySQL.
         $environment = [
             'APP_ENV' => 'testing',
             'DB_CONNECTION' => 'sqlite',

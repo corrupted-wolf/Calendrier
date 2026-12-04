@@ -5,15 +5,15 @@ use Illuminate\Http\Request;
 
 define('LARAVEL_START', microtime(true));
 
-// Determine if the application is in maintenance mode...
+// Affiche la réponse de maintenance avant de démarrer Laravel si nécessaire.
 if (file_exists($maintenance = __DIR__.'/../storage/framework/maintenance.php')) {
     require $maintenance;
 }
 
-// Register the Composer autoloader...
+// Charge les classes PHP installées par Composer.
 require __DIR__.'/../vendor/autoload.php';
 
-// Bootstrap Laravel and handle the request...
+// Démarre l'application puis transmet la requête HTTP entrante.
 /** @var Application $app */
 $app = require_once __DIR__.'/../bootstrap/app.php';
 

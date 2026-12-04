@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SetLocale
 {
+    // Applique à chaque requête la langue conservée dans la session.
     public function handle(Request $request, Closure $next): Response
     {
         $locale = $request->session()->get('locale', config('app.locale'));

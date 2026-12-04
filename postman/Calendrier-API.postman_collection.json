@@ -1,0 +1,309 @@
+{
+  "info": {
+    "_postman_id": "c70cf7bd-3ad7-45d7-8fdc-29a1bdc8f4b7",
+    "name": "Calendrier API",
+    "description": "API JSON des événements. Configurez baseUrl, identifiant et motDePasse avec un compte employé ou administrateur. Exécutez les requêtes dans l'ordre pour utiliser automatiquement le jeton et l'identifiant créés.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "identifiant",
+      "value": ""
+    },
+    {
+      "key": "motDePasse",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "eventId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Lister les événements",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/evenements?per_page=10",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "evenements"
+          ],
+          "query": [
+            {
+              "key": "per_page",
+              "value": "10"
+            }
+          ]
+        },
+        "description": "Liste paginée. Réponse attendue : 200 avec data, links et meta."
+      },
+      "response": []
+    },
+    {
+      "name": "Connexion API",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  if (typeof body.token === 'string' && body.token !== '') {",
+              "    pm.collectionVariables.set('token', body.token);",
+              "  }",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"identifiant\": \"{{identifiant}}\",\n  \"mot_de_passe\": \"{{motDePasse}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "login"
+          ]
+        },
+        "description": "Remplacez les variables de connexion par les identifiants d'un compte employé ou administrateur. Le jeton de la réponse est mémorisé automatiquement. Réponse attendue : 200."
+      },
+      "response": []
+    },
+    {
+      "name": "Écriture sans jeton (401 attendu)",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"titre\": \"Écriture sans jeton\",\n  \"description\": \"Doit être refusée.\",\n  \"lieu\": \"Salle API\",\n  \"dateDebut\": \"2026-11-10 09:00:00\",\n  \"dateFin\": \"2026-11-10 10:00:00\",\n  \"statut\": \"planifie\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/evenements",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "evenements"
+          ]
+        },
+        "description": "Cette requête désactive volontairement l'authentification. Réponse attendue : 401 Unauthorized."
+      },
+      "response": []
+    },
+    {
+      "name": "Créer un événement",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  const body = pm.response.json();",
+              "  if (body.data && body.data.id) {",
+              "    pm.collectionVariables.set('eventId', String(body.data.id));",
+              "  }",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"titre\": \"Événement créé par l’API\",\n  \"description\": \"Description depuis Postman.\",\n  \"lieu\": \"Salle API\",\n  \"dateDebut\": \"2026-11-10 09:00:00\",\n  \"dateFin\": \"2026-11-10 10:00:00\",\n  \"statut\": \"planifie\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/evenements",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "evenements"
+          ]
+        },
+        "description": "Nécessite le jeton Bearer. Le propriétaire est automatiquement le compte authentifié. Réponse attendue : 201."
+      },
+      "response": []
+    },
+    {
+      "name": "Consulter un événement",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/evenements/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "evenements",
+            "{{eventId}}"
+          ]
+        },
+        "description": "Utilise l'identifiant mémorisé à la création. Réponse attendue : 200 avec l'événement sous data."
+      },
+      "response": []
+    },
+    {
+      "name": "Modifier un événement (PUT)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"titre\": \"Événement modifié par l’API\",\n  \"description\": \"Description mise à jour.\",\n  \"lieu\": \"Salle B\",\n  \"dateDebut\": \"2026-11-10 09:30:00\",\n  \"dateFin\": \"2026-11-10 10:30:00\",\n  \"statut\": \"en_cours\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/evenements/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "evenements",
+            "{{eventId}}"
+          ]
+        },
+        "description": "Remplace les champs modifiables de l'événement créé précédemment. Réponse attendue : 200."
+      },
+      "response": []
+    },
+    {
+      "name": "Supprimer un événement",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/evenements/{{eventId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "evenements",
+            "{{eventId}}"
+          ]
+        },
+        "description": "Supprime l'événement créé précédemment avec son jeton propriétaire. Réponse attendue : 204 sans corps."
+      },
+      "response": []
+    }
+  ]
+}

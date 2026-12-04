@@ -3,10 +3,16 @@
 @section('title', __('ui.events.title'))
 
 @section('content')
-    <h1>{{ __('ui.events.title') }}</h1>
-    @can('gerer-evenements')
-        <p><a href="{{ route('evenements.create') }}">{{ __('ui.events.create') }}</a></p>
-    @endcan
+    {{-- La liste vient de EvenementController@index; le rôle décide si les actions apparaissent. --}}
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow">{{ __('ui.app.name') }}</p>
+            <h1>{{ __('ui.events.title') }}</h1>
+        </div>
+        @can('gerer-evenements')
+            <a class="button" href="{{ route('evenements.create') }}">{{ __('ui.events.create') }}</a>
+        @endcan
+    </div>
 
     <form id="recherche-evenements" action="{{ route('evenements.index') }}" method="get"
           data-json-url="{{ route('evenements.search') }}">
@@ -14,9 +20,7 @@
         <input id="terme" name="terme" type="search" minlength="2" maxlength="50"
                value="{{ old('terme', request('terme')) }}" aria-describedby="erreurs-recherche">
         <button type="submit">{{ __('ui.search.submit') }}</button>
-        <div id="erreurs-recherche" role="alert">
-            @error('terme'){{ $message }}@enderror
-        </div>
+        <div id="erreurs-recherche" role="alert">@error('terme'){{ $message }}@enderror</div>
     </form>
 
     <p id="etat-recherche" role="status" aria-live="polite"></p>
@@ -25,21 +29,24 @@
     </section>
 
     @forelse ($evenements as $evenement)
-        <article>
+        <article class="event-card">
             <h2>
                 <a href="{{ route('evenements.show', $evenement->idEvenement) }}">
                     {{ $evenement->titre }}
                 </a>
             </h2>
             @if ($evenement->description)
-                <p><strong>{{ $evenement->description }}</strong></p>
+                <p>{{ $evenement->description }}</p>
             @endif
-            <p><strong>{{ __('ui.events.location') }} :</strong> {{ $evenement->lieu ?? __('ui.common.no_value') }}</p>
-            <p><strong>{{ __('ui.events.start_date') }} :</strong> {{ $evenement->dateDebut->format('Y-m-d H:i') }}</p>
-            @if ($evenement->dateFin)
-                <p><strong>{{ __('ui.events.end_date') }} :</strong> {{ $evenement->dateFin->format('Y-m-d H:i') }}</p>
-            @endif
-            <small>{{ __('ui.events.status') }} : {{ $evenement->statut }}</small>
+            <div class="event-meta">
+                <span><strong>{{ __('ui.events.location') }} :</strong> {{ $evenement->lieu ?? __('ui.common.no_value') }}</span>
+                <time datetime="{{ $evenement->dateDebut->toIso8601String() }}">
+                    {{ $evenement->dateDebut->locale(app()->getLocale())->translatedFormat('D j M Y, H:i') }}
+                </time>
+                <span class="badge status-{{ $evenement->statut }}">
+                    {{ $evenement->statutTraduit() }}
+                </span>
+            </div>
         </article>
     @empty
         <p>{{ __('ui.events.none') }}</p>
@@ -47,6 +54,7 @@
 @endsection
 
 @push('scripts')
+    {{-- Recherche rapide en JSON; le formulaire GET reste utilisable sans JavaScript. --}}
     <script>
         const formulaireRecherche = document.getElementById('recherche-evenements');
         const etatRecherche = document.getElementById('etat-recherche');

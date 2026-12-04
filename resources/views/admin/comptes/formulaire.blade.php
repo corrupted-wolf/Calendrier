@@ -3,6 +3,7 @@
 @section('title', $methode === 'POST' ? __('ui.accounts.create') : __('ui.accounts.edit'))
 
 @section('content')
+    {{-- Formulaire partagé création/modification; le contrôleur fournit l'action cible. --}}
     <h1>{{ $methode === 'POST' ? __('ui.accounts.create') : __('ui.accounts.edit') }}</h1>
 
     @if ($errors->any())
@@ -27,6 +28,7 @@
                value="{{ old('nomUtilisateur', $utilisateur->nomUtilisateur) }}">
         @error('nomUtilisateur')<p role="alert">{{ $message }}</p>@enderror
 
+        {{-- En modification, un champ vide conserve le mot de passe déjà haché. --}}
         <label for="password">
             {{ __('ui.accounts.password') }} {{ $methode === 'POST' ? '' : __('ui.accounts.keep_password') }}
         </label>

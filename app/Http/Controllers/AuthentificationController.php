@@ -7,17 +7,20 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AuthentificationController extends Controller
 {
-    public function formulaireConnexion(): View|RedirectResponse
-    {
-        if (Auth::check()) {
-            return redirect()->route('evenements.index');
-        }
+    private const MAX_TENTATIVES_CONNEXION = 3;
 
+    private const DELAI_BLOCAGE_CONNEXION = 60;
+
+    // Connexion protégée contre les tentatives répétées.
+    public function formulaireConnexion(): View
+    {
         return view('auth.connexion');
     }
 
@@ -27,27 +30,52 @@ class AuthentificationController extends Controller
             'identifiant' => ['required', 'string', 'max:50'],
             'mot_de_passe' => ['required', 'string', 'max:255'],
         ]);
+        $cleLimite = $this->cleLimiteConnexion($request, $donnees['identifiant']);
+
+        if (RateLimiter::tooManyAttempts($cleLimite, self::MAX_TENTATIVES_CONNEXION)) {
+            return back()
+                ->withErrors([
+                    'identifiant' => __('ui.auth.login_locked', [
+                        'seconds' => RateLimiter::availableIn($cleLimite),
+                    ]),
+                ])
+                ->onlyInput('identifiant');
+        }
 
         if (! Auth::attempt([
             'nomUtilisateur' => $donnees['identifiant'],
             'password' => $donnees['mot_de_passe'],
         ])) {
+            RateLimiter::hit($cleLimite, self::DELAI_BLOCAGE_CONNEXION);
+
+            $message = RateLimiter::tooManyAttempts($cleLimite, self::MAX_TENTATIVES_CONNEXION)
+                ? __('ui.auth.login_locked', [
+                    'seconds' => RateLimiter::availableIn($cleLimite),
+                ])
+                : __('ui.auth.login_invalid');
+
             return back()
-                ->withErrors(['identifiant' => 'Identifiant ou mot de passe invalide.'])
+                ->withErrors(['identifiant' => $message])
                 ->onlyInput('identifiant');
         }
 
+        RateLimiter::clear($cleLimite);
         $request->session()->regenerate();
 
         return redirect()->intended(route('evenements.index'));
     }
 
-    public function formulaireInscription(): View|RedirectResponse
+    private function cleLimiteConnexion(Request $request, string $identifiant): string
     {
-        if (Auth::check()) {
-            return redirect()->route('evenements.index');
-        }
+        return 'connexion:'.hash(
+            'sha256',
+            Str::lower($identifiant).'|'.$request->ip()
+        );
+    }
 
+    // Inscription publique; les nouveaux comptes commencent avec le rôle client.
+    public function formulaireInscription(): View
+    {
         return view('auth.inscription');
     }
 
@@ -61,6 +89,7 @@ class AuthentificationController extends Controller
                 'max:50',
                 Rule::unique('Utilisateurs', 'nomUtilisateur'),
             ],
+            'courriel' => ['required', 'email', 'max:100'],
             'mot_de_passe' => ['required', 'string', 'max:255', 'confirmed'],
         ]);
 
@@ -68,6 +97,7 @@ class AuthentificationController extends Controller
             'nomUtilisateur' => $donnees['identifiant'],
             'password' => Hash::make($donnees['mot_de_passe']),
             'nom' => $donnees['nom'],
+            'email' => $donnees['courriel'],
             'role' => 'client',
         ]);
 

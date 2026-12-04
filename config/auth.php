@@ -64,6 +64,7 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
+            // L'authentification Laravel s'appuie sur le modèle du schéma calendrier historique.
             'model' => env('AUTH_MODEL', Utilisateur::class),
         ],
 
