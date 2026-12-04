@@ -55,14 +55,22 @@ jobs:
             --env DB_URL= \
             --env CACHE_STORE=array \
             --env SESSION_DRIVER=array \
+            --env SESSION_SECURE_COOKIE=true \
             --env QUEUE_CONNECTION=sync \
+            --env LOG_CHANNEL=stderr \
+            --env LOG_LEVEL=warning \
             --entrypoint sh \
             calendrier-prod:${{ github.sha }} \
             -c 'touch /tmp/calendrier-smoke.sqlite && chmod 666 /tmp/calendrier-smoke.sqlite && exec sh /var/www/html/docker/entrypoint-prod.sh'
           for attempt in $(seq 1 30); do
             if curl --fail --silent --output /dev/null http://127.0.0.1:10000/up \
-              && curl --fail --silent --output /dev/null http://127.0.0.1:10000/liste; then
-              echo "Production image is healthy and can read its database."
+              && curl --fail --silent --output /dev/null http://127.0.0.1:10000/liste \
+              && test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:10000/compte/compte)" = "302" \
+              && test "$(curl --silent --dump-header "$RUNNER_TEMP/session-headers.txt" --output /dev/null --write-out '%{http_code}' http://127.0.0.1:10000/connexion)" = "200" \
+              && grep --extended-regexp --ignore-case --quiet '^Set-Cookie:.*; secure(;|$)' "$RUNNER_TEMP/session-headers.txt" \
+              && test "$(curl --silent --output "$RUNNER_TEMP/not-found.html" --write-out '%{http_code}' http://127.0.0.1:10000/__not-found-smoke)" = "404" \
+              && ! grep --extended-regexp --ignore-case --quiet 'APP_KEY|SQLSTATE|Stack trace|/var/www/html' "$RUNNER_TEMP/not-found.html"; then
+              echo "Production image is healthy; guest access, secure cookies, and generic errors are verified."
               docker rm --force calendrier-prod-smoke
               exit 0
             fi

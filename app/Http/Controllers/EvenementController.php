@@ -192,9 +192,10 @@ class EvenementController extends Controller
     {
         $evenement = Evenement::findOrFail($id);
         abort_if($evenement->planFichier === null, 404);
-        abort_unless(Storage::disk('public')->exists($evenement->planFichier), 404);
+        $disque = Storage::disk($this->disquePlans());
+        abort_unless($disque->exists($evenement->planFichier), 404);
 
-        return Storage::disk('public')->download(
+        return $disque->download(
             $evenement->planFichier,
             "resume-evenement-{$evenement->idEvenement}.txt"
         );
@@ -366,7 +367,7 @@ class EvenementController extends Controller
     // Stockage et suppression centralisés pour garder les contrôleurs cohérents.
     private function stockerPlan(UploadedFile $fichier): string
     {
-        $chemin = $fichier->storePublicly('plans-evenements', 'public');
+        $chemin = $fichier->store('plans-evenements', $this->disquePlans());
 
         if ($chemin === false) {
             throw new RuntimeException('Le résumé de l’événement n’a pas pu être enregistré.');
@@ -377,8 +378,13 @@ class EvenementController extends Controller
 
     private function supprimerFichier(string $chemin): void
     {
-        if (! Storage::disk('public')->delete($chemin)) {
+        if (! Storage::disk($this->disquePlans())->delete($chemin)) {
             throw new RuntimeException('Le fichier du résumé n’a pas pu être supprimé.');
         }
+    }
+
+    private function disquePlans(): string
+    {
+        return (string) config('filesystems.uploads', 'public');
     }
 }

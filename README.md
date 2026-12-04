@@ -78,7 +78,7 @@ La liste des événements comprend aussi une recherche par titre, description ou
 
 L’interface est disponible en français et en anglais. Le sélecteur de langue du gabarit commun conserve le choix dans la session; les contenus saisis (titres, descriptions et noms) ne sont pas traduits. Les textes de l’interface se trouvent dans `lang/fr/ui.php` et `lang/en/ui.php`. Les styles responsives sont dans `public/css/app.css`.
 
-Les employés et administrateurs peuvent ajouter ou modifier un événement et joindre un résumé de plan facultatif au format `.txt` (maximum 1 Mo). Le détail de l’événement fournit son téléchargement. Le fichier est conservé sur le disque public et seule sa clé de chemin est enregistrée dans `Evenements.planFichier`. Le formulaire de suppression du résumé utilise une requête `DELETE` séparée; il ne supprime pas l’événement.
+Les employés et administrateurs peuvent joindre un résumé `.txt` (maximum 1 Mo) à un événement. Seul son chemin est enregistré dans `Evenements.planFichier`. Le disque choisi par `UPLOADS_DISK` sert à téléverser, télécharger, remplacer et supprimer le fichier. En local, le disque `public` est utilisé; sur Render, les fichiers vont dans Supabase Storage pour survivre aux redémarrages et redéploiements.
 
 ## Organisation
 
@@ -125,17 +125,32 @@ Le CI installe les dépendances Node, teste React, compile les ressources, exéc
 
 ## Déployer avec Render
 
-Le Blueprint [render.yaml](./render.yaml) configure le service Web Render à partir de la branche `main`. Render attend la réussite des vérifications CI avant de déployer. L'image de production est construite par [Dockerfile.prod](./Dockerfile.prod); son script de démarrage [docker/entrypoint-prod.sh](./docker/entrypoint-prod.sh) ajuste le port, applique les migrations manquantes avec `migrate --force`, crée le lien de stockage et démarre Apache. La route `/up` sert de vérification de santé.
+Le Blueprint [render.yaml](./render.yaml) configure le service Web Render à partir de la branche `main`. Le déploiement automatique attend la réussite du CI. L'image de production [Dockerfile.prod](./Dockerfile.prod) compile React avant la construction de l'image PHP; [docker/entrypoint-prod.sh](./docker/entrypoint-prod.sh) configure le port, applique les migrations et démarre Apache. Render fournit HTTPS et `/up` sert de vérification de santé.
 
-Pour créer le Blueprint :
+### Configuration du stockage persistant
 
-1. Configurez la protection de `main` pour exiger la réussite du workflow CI avant une fusion, puis poussez les changements sur `main`.
-2. Dans Render, choisissez **New → Blueprint**, liez le dépôt et sélectionnez `render.yaml`.
-3. Générez une clé avec `docker compose exec app php artisan key:generate --show`, puis saisissez-la dans `APP_KEY` dans Render.
-4. Remplissez `APP_URL` avec l'adresse HTTPS du service, puis `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` et `DB_PASSWORD` avec les informations de la base MySQL. Ne mettez jamais ces valeurs dans le dépôt.
-5. Déployez le Blueprint et vérifiez `/up`, puis une page qui lit des événements.
+Le disque du conteneur Render gratuit est éphémère. Le service utilise donc Supabase Storage, séparément de la base MySQL :
 
-Le Blueprint choisi utilise le plan gratuit : son système de fichiers est éphémère. Les résumés téléversés sur Render peuvent donc disparaître lors d'un redémarrage ou redéploiement. La base MySQL externe, elle, demeure persistante. Pour conserver les fichiers, il faudra passer à un service avec disque persistant ou configurer un stockage objet.
+1. Créez un projet Supabase et un bucket public destiné aux fichiers du calendrier.
+2. Dans **Storage → S3**, activez l’accès S3 et créez une paire de clés. Notez l’endpoint et la région indiqués pour le projet.
+3. Dans Render, créez le Blueprint depuis ce dépôt. Ajoutez les variables `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT` et `AWS_URL` aux variables secrètes du service. Le Blueprint configure `UPLOADS_DISK=s3` et `AWS_USE_PATH_STYLE_ENDPOINT=true`.
+4. Utilisez l’identifiant et le secret S3 Supabase pour les deux premières variables. `AWS_BUCKET` est le nom exact du bucket. `AWS_ENDPOINT` est l’endpoint S3 affiché par Supabase (habituellement `https://<project-ref>.storage.supabase.co/storage/v1/s3`). `AWS_URL` est l’URL publique des objets, sans barre oblique finale (habituellement `https://<project-ref>.supabase.co/storage/v1/object/public/<bucket>`). La valeur de région doit correspondre à Supabase.
+5. Ne mettez jamais ces clés dans Git ou dans `.env.example`. En local, gardez `UPLOADS_DISK=public`. Les tests simulent les deux disques et ne contactent pas Supabase.
+
+### Déploiement et variables Render
+
+1. Protégez `main` pour exiger le succès du workflow CI avant une fusion. Le Blueprint déploie seulement les commits de `main`.
+2. Dans Render, saisissez les secrets et valeurs qui portent `sync: false` dans [render.yaml](./render.yaml) : `APP_KEY`, `APP_URL`, les cinq variables `DB_*` et les six variables `AWS_*` ci-dessus. `APP_URL` doit être l’adresse HTTPS fournie par Render. Utilisez une base MySQL persistante.
+3. Générez la clé Laravel avec `docker compose exec app php artisan key:generate --show`. Conservez la clé existante lors des redéploiements; ne la régénérez pas.
+4. Vérifiez le déploiement avec `/up`, `/liste`, puis `/compte/compte` en visiteur (redirection vers la connexion) et après connexion. Téléversez et téléchargez un résumé, puis redéployez et vérifiez de nouveau le fichier.
+5. Une fois le commit présent sur `main` et les vérifications CI réussies, identifiez-le avec le tag de version `projet-final` :
+
+   ```powershell
+   git tag -a projet-final -m "Version finale validée par le CI"
+   git push origin projet-final
+   ```
+
+Render doit fournir l’URL publique HTTPS après création du service; inscrivez cette adresse dans la remise du projet. Les secrets, `APP_DEBUG=false`, les cookies de session sécurisés et les journaux `stderr` au niveau `warning` sont configurés par le Blueprint.
 
 ## Vérification
 
@@ -159,6 +174,13 @@ Pour lancer uniquement les tests de l'API :
 docker compose exec app php artisan test tests/Feature/Api/EvenementApiTest.php
 ```
 
+Pour lancer les tests React et compiler le frontend :
+
+```powershell
+docker compose run --rm node npm ci
+docker compose run --rm node npm test
+docker compose run --rm node npm run build
+```
 
 
 Requête AI: 

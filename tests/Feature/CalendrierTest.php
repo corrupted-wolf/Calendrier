@@ -282,6 +282,29 @@ class CalendrierTest extends TestCase
             ->assertDownload("resume-evenement-{$evenement->idEvenement}.txt");
     }
 
+    public function test_le_disque_de_televersement_configure_est_utilise(): void
+    {
+        config(['filesystems.uploads' => 's3']);
+        Storage::fake('s3');
+        $employe = $this->creerUtilisateur('employe', 'employe_disque_s3');
+
+        $this->actingAs($employe)
+            ->post(route('evenements.store'), [
+                'titre' => 'Résumé stocké sur le disque configuré',
+                'dateDebut' => '2026-11-10T09:00',
+                'statut' => 'planifie',
+                'plan' => UploadedFile::fake()->createWithContent('plan.txt', 'Contenu persistant.'),
+            ])
+            ->assertRedirect();
+
+        $evenement = Evenement::firstOrFail();
+        Storage::disk('s3')->assertExists($evenement->planFichier);
+
+        $this->get(route('evenements.plan.download', $evenement->idEvenement))
+            ->assertOk()
+            ->assertDownload("resume-evenement-{$evenement->idEvenement}.txt");
+    }
+
     public function test_modifier_un_evenement_sans_nouveau_resume_conserve_le_fichier(): void
     {
         Storage::fake('public');
