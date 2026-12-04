@@ -14,6 +14,7 @@ class DemoCalendrierSeeder extends Seeder
 {
     public function run(): void
     {
+        // Le seeder peut être relancé sans remplacer les identifiants existants.
         Utilisateur::query()
             ->where('nomUtilisateur', 'admin')
             ->update(['role' => 'administrateur']);
@@ -23,6 +24,7 @@ class DemoCalendrierSeeder extends Seeder
             ->whereIn('username', ['Alex Martin', 'Camille Roy', 'Sam Taylor', 'Morgan Lee'])
             ->pluck('idParticipant');
 
+        // Nettoie uniquement les invités de démonstration créés par les anciennes versions.
         if ($anciensParticipantsDemo->isNotEmpty()) {
             DB::table('ParticipantsEvenements')
                 ->whereIn('idParticipant', $anciensParticipantsDemo)

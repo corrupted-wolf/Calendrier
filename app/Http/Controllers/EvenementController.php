@@ -134,6 +134,7 @@ class EvenementController extends Controller
         $nouveauPlan = $fichier !== null ? $this->stockerPlan($fichier) : null;
 
         if ($nouveauPlan !== null) {
+            // Garder l'ancien fichier jusqu'à ce que la mise à jour en base réussisse.
             $donnees['planFichier'] = $nouveauPlan;
         }
 
@@ -154,6 +155,7 @@ class EvenementController extends Controller
             throw $exception;
         }
 
+        // Le nouveau chemin est maintenant enregistré; l'ancien fichier peut être retiré.
         if ($nouveauPlan !== null && $ancienPlan !== null) {
             $this->supprimerFichier($ancienPlan);
         }
@@ -165,6 +167,7 @@ class EvenementController extends Controller
 
     public function destroy(int $id): RedirectResponse
     {
+        // Supprimer d'abord la ligne et récupérer son fichier dans la même transaction.
         $plan = DB::transaction(function () use ($id): ?string {
             $evenement = Evenement::query()
                 ->lockForUpdate()
@@ -249,6 +252,7 @@ class EvenementController extends Controller
             'telephone' => ['nullable', 'string', 'max:20'],
         ]);
 
+        // Le verrou évite deux inscriptions simultanées du même participant.
         $dejaInscrit = DB::transaction(function () use ($id, $donnees): bool {
             $evenement = Evenement::query()->lockForUpdate()->findOrFail($id);
             if (isset($donnees['idUtilisateur'])) {
@@ -264,6 +268,7 @@ class EvenementController extends Controller
                     ]
                 );
             } else {
+                // Les invités sont des participants autonomes, sans compte utilisateur.
                 $participant = Participant::firstOrCreate([
                     'idUtilisateur' => null,
                     'username' => $donnees['username'],

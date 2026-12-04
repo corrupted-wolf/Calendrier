@@ -20,6 +20,7 @@
             <a class="brand" href="{{ route('evenements.index') }}">{{ __('ui.app.name') }}</a>
             <div class="nav-links">
                 <a href="{{ route('recits.index') }}">{{ __('ui.app.stories') }}</a>
+                <a href="{{ route('react-calendar') }}">{{ __('ui.app.react_calendar') }}</a>
                 @auth
                     <a href="{{ route('compte.compte') }}">{{ __('ui.app.my_account') }}</a>
                     @can('gerer-comptes')

@@ -1,4 +1,12 @@
 services:
+  # Service optionnel pour exécuter npm dans un conteneur Node isolé.
+  node:
+    image: node:22-alpine
+    profiles: ['frontend']
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+
   app:
     build: .
     ports:

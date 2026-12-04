@@ -26,6 +26,7 @@ class CompteController extends Controller
 
     public function create(): View
     {
+        // Le même formulaire sert à la création et à la modification.
         return view('admin.comptes.formulaire', [
             'utilisateur' => new Utilisateur,
             'action' => route('admin.comptes.store'),
@@ -83,6 +84,7 @@ class CompteController extends Controller
             'role' => ['required', Rule::in(['client', 'employe', 'administrateur'])],
         ]);
 
+        // Le verrou évite que deux requêtes retirent en même temps le dernier rôle admin.
         DB::transaction(function () use ($utilisateur, $donnees): void {
             // Le verrou protège la règle qui interdit de rétrograder le dernier administrateur.
             $utilisateur = Utilisateur::query()
@@ -98,6 +100,7 @@ class CompteController extends Controller
                 ]);
             }
 
+            // Un champ vide signifie que le mot de passe existant doit rester inchangé.
             $motDePasse = $donnees['password'] ?? null;
             unset($donnees['password']);
             $utilisateur->fill($donnees);

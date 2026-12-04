@@ -9,6 +9,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer les dépendances frontend
+        run: npm ci
+      # Les tests d'interface et la compilation sont exécutés avant les tests Laravel.
+      - name: Tester les pages React
+        run: npm test
+      - name: Compiler React et les ressources frontend
+        run: npm run build
       - name: Construire l'image Laravel
         run: docker build --pull -t calendrier:${{ github.sha }} .
       - name: Exécuter les tests Laravel

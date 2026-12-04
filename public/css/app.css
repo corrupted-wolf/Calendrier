@@ -1,4 +1,5 @@
 :root {
+    /* Les variables de thème sont réutilisées par les pages et les contrôles. */
     color-scheme: light;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     line-height: 1.55;
@@ -30,6 +31,7 @@
 }
 
 :root[data-theme="dark"] {
+    /* Le bouton de thème ne change que les variables; les composants gardent leurs styles. */
     color-scheme: dark;
     --color-primary: #8db7ff;
     --color-border: #34445d;
@@ -66,6 +68,7 @@ body {
         var(--color-canvas);
 }
 
+/* Cadre principal et navigation du site. */
 header,
 main {
     background: var(--color-surface);
@@ -302,6 +305,7 @@ article,
     text-transform: uppercase;
 }
 
+/* Badges de statut avec des contrastes adaptés au thème actif. */
 .badge {
     display: inline-flex;
     align-items: center;
@@ -369,6 +373,7 @@ article,
     color: #ffc2bd;
 }
 
+/* Formulaires, boutons et tableaux partagent les mêmes espacements. */
 form:not(.language-form) {
     display: grid;
     justify-items: start;
@@ -558,6 +563,7 @@ th {
     display: none;
 }
 
+/* Garde un indicateur visible pour la navigation au clavier. */
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
@@ -568,6 +574,7 @@ textarea:focus-visible {
 }
 
 @media (max-width: 640px) {
+    /* Empile les outils de navigation et les formulaires sur les petits écrans. */
     body {
         width: min(100% - 0.5rem, 1600px);
         margin-block: 0.5rem;

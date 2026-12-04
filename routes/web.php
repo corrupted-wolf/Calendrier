@@ -31,6 +31,7 @@ Route::get('/utilisateur/{id}', [UtilisateurController::class, 'show'])
 
 // Tout le groupe nécessite une session; les sous-groupes ajoutent les rôles.
 Route::middleware('auth')->group(function (): void {
+    // Actions personnelles disponibles à tout utilisateur connecté.
     Route::get('/compte/compte', [CompteController::class, 'compte'])
         ->name('compte.compte');
     Route::post('/deconnexion', [AuthentificationController::class, 'deconnecter'])
@@ -124,3 +125,8 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/inscription', [AuthentificationController::class, 'inscrire'])
         ->name('inscription.store');
 });
+
+// Renvoie le shell React pour les chemins gérés côté client sous /app.
+Route::view('/app/{path?}', 'react-calendar')
+    ->where('path', '.*')
+    ->name('react-calendar');

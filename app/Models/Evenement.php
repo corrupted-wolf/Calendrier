@@ -41,6 +41,7 @@ class Evenement extends Model
 
     public function statutTraduit(): string
     {
+        // Convertit les valeurs enregistrées en clés de traduction lisibles.
         $statut = match ($this->statut) {
             'planifie' => 'planned',
             'en_cours' => 'in_progress',

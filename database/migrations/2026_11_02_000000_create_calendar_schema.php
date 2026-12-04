@@ -17,6 +17,7 @@ return new class extends Migration
 
     public function up(): void
     {
+        // Le schéma peut déjà exister dans les bases historiques : on l'adopte au lieu de le recréer.
         $tablesExistantes = array_filter(
             self::TABLES,
             static fn (string $table): bool => Schema::hasTable($table)
@@ -71,6 +72,7 @@ return new class extends Migration
 
         Schema::dropIfExists('laravel_schema_metadata');
 
+        // Un rollback ne doit jamais supprimer les tables métier déjà présentes avant cette migration.
         if (! $schemaCree) {
             return;
         }

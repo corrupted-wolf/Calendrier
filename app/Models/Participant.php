@@ -29,6 +29,7 @@ class Participant extends Model
 
     public function evenements(): BelongsToMany
     {
+        // La date d'inscription est stockée sur la table de liaison.
         return $this->belongsToMany(
             Evenement::class,
             'ParticipantsEvenements',

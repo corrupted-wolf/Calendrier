@@ -16,13 +16,20 @@ Depuis la racine du projet, dans PowerShell :
 
    Pour Docker, `DB_HOST` doit être `db` et `DB_PORT` doit être `3306`. Ajustez au besoin le nom de la base et ses identifiants.
 
-2. Construire l’image et démarrer les services :
+2. Installer les dépendances frontend et compiler les ressources React/Vite :
+
+   ```powershell
+   docker compose run --rm node npm ci
+   docker compose run --rm node npm run build
+   ```
+
+3. Construire l’image et démarrer les services :
 
    ```powershell
    docker compose up -d --build
    ```
 
-3. Lors de la toute première installation, générer la clé Laravel puis recréer le conteneur pour qu’il recharge `.env` :
+4. Lors de la toute première installation, générer la clé Laravel puis recréer le conteneur pour qu’il recharge `.env` :
 
    ```powershell
    docker compose exec app php artisan key:generate
@@ -31,13 +38,13 @@ Depuis la racine du projet, dans PowerShell :
 
    Ne régénérez pas cette clé lors des redémarrages normaux.
 
-4. Appliquer les migrations :
+5. Appliquer les migrations :
 
    ```powershell
    docker compose exec app php artisan migrate
    ```
 
-5. Vérifier les conteneurs et ouvrir [http://localhost:8080](http://localhost:8080) :
+6. Vérifier les conteneurs et ouvrir [http://localhost:8080](http://localhost:8080) :
 
    ```powershell
    docker compose ps
@@ -72,12 +79,45 @@ Les employés et administrateurs peuvent ajouter ou modifier un événement et j
 ## Organisation
 
 - `app/Http/Controllers` : contrôleurs des événements, utilisateurs et connexions
+- `app/Http/Controllers/Api` : API JSON et émission/révocation des jetons Sanctum
+- `app/Http/Requests` : validation et autorisation des écritures API
 - `app/Http/Middleware` : langue et protection contre la gestion de son propre compte
 - `app/Models` : modèles Eloquent adaptés au schéma existant
 - `routes/web.php` : routes regroupées par accès (`guest`, `auth` et rôles)
+- `routes/api.php` : routes JSON publiques et écritures protégées par Sanctum
+- `app/Http/Resources` et `app/Policies` : format JSON exposé et autorisations par ressource
 - `resources/views` : gabarits Blade en français
 - `database/migrations` et `database/seeders` : schéma et données de démonstration
 - `docker` : configuration Apache du conteneur
+
+## API des événements
+
+L'API utilise `http://localhost:8080/api`. La collection Postman se trouve dans `postman/Calendrier-API.postman_collection.json`; renseignez ses variables `identifiant` et `motDePasse` avec un compte employé ou administrateur et exécutez les requêtes dans l'ordre. La connexion renvoie un jeton Bearer valable un jour, automatiquement réutilisé pour les écritures.
+
+| Méthode | Route | Accès | Réponse |
+| --- | --- | --- | --- |
+| `GET` | `/evenements` | Public, paginé (`per_page` jusqu'à 50) | `200` |
+| `GET` | `/evenements/{id}` | Public | `200` ou `404` |
+| `POST` | `/evenements` | Employé ou administrateur avec jeton | `201`, `401`, `403` ou `422` |
+| `PUT` | `/evenements/{id}` | Propriétaire avec jeton | `200`, `401`, `403`, `404` ou `422` |
+| `DELETE` | `/evenements/{id}` | Propriétaire avec jeton | `204`, `401`, `403` ou `404` |
+| `POST` | `/login` | Public, limité à 6 requêtes/minute | `200` ou `422` |
+| `POST` | `/logout` | Jeton Sanctum | `204` |
+
+Les autres routes API sont limitées à 60 requêtes par minute. Les erreurs des routes API sont retournées en JSON en envoyant `Accept: application/json`. Le propriétaire est toujours assigné par le serveur à partir du compte authentifié; les champs de chemin de fichier ne sont pas exposés par cette API.
+
+## Interface React
+
+Deux pages React consultent l'API en lecture seule : `/app` affiche la liste paginée et `/app/evenements/{id}` affiche le détail. Elles présentent les états de chargement, erreur et absence de résultats; une erreur 404 du détail affiche un message dédié. Les anciennes pages Blade restent disponibles.
+
+Pour compiler les ressources lors du développement avec Docker :
+
+```powershell
+docker compose run --rm node npm ci
+docker compose run --rm node npm run build
+```
+
+Le CI installe les dépendances Node, compile les ressources React/Vite, puis construit l'image Laravel et conserve l'exécution complète des tests PHP.
 
 ## Vérification
 
@@ -94,3 +134,14 @@ Pour lancer toute la suite :
 ```powershell
 docker compose exec app php artisan test
 ```
+
+Pour lancer uniquement les tests de l'API :
+
+```powershell
+docker compose exec app php artisan test tests/Feature/Api/EvenementApiTest.php
+```
+
+
+
+Requête AI: 
+crée moi un test pour mes pages react - copilot  eventpages.test.jsx commit: ajout de l'Api/frontend
