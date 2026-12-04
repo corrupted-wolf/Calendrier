@@ -7,6 +7,9 @@ on:
 jobs:
   verifier:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Installer Node.js
@@ -37,3 +40,34 @@ jobs:
           -e SESSION_DRIVER=array
           calendrier:${{ github.sha }}
           php artisan test
+      - name: Construire l'image Docker de production Render
+        run: docker build --pull --file Dockerfile.prod --tag calendrier-prod:${{ github.sha }} .
+      - name: Vérifier le démarrage et le port de l'image Render
+        run: |
+          docker run --detach --name calendrier-prod-smoke \
+            --publish 10000:10000 \
+            --env APP_ENV=production \
+            --env APP_DEBUG=false \
+            --env APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            --env APP_URL=https://calendrier.example.test \
+            --env DB_CONNECTION=sqlite \
+            --env DB_DATABASE=/tmp/calendrier-smoke.sqlite \
+            --env DB_URL= \
+            --env CACHE_STORE=array \
+            --env SESSION_DRIVER=array \
+            --env QUEUE_CONNECTION=sync \
+            --entrypoint sh \
+            calendrier-prod:${{ github.sha }} \
+            -c 'touch /tmp/calendrier-smoke.sqlite && chmod 666 /tmp/calendrier-smoke.sqlite && exec sh /var/www/html/docker/entrypoint-prod.sh'
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:10000/up \
+              && curl --fail --silent --output /dev/null http://127.0.0.1:10000/liste; then
+              echo "Production image is healthy and can read its database."
+              docker rm --force calendrier-prod-smoke
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs calendrier-prod-smoke
+          docker rm --force calendrier-prod-smoke
+          exit 1

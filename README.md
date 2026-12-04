@@ -1,6 +1,6 @@
 # Calendrier
 
-Application de calendrier construite avec Laravel 12, Blade, Eloquent et MySQL. La structure Docker, les routes, les contrôleurs et les migrations suivent les principes du [chapitre 6 du cours](https://coursinfo.ca/420-5H6/chapitres/chapitre-06/theorie/).
+Application de calendrier construite avec Laravel 12, Blade, Eloquent et MySQL. La structure Docker, les routes, les contrôleurs et les migrations suivent les principes des [chapitres 6](https://coursinfo.ca/420-5H6/chapitres/chapitre-06/theorie/) et [13 du cours](https://coursinfo.ca/420-5H6/chapitres/chapitre-13/theorie/).
 
 ## Reconstruire et démarrer avec Docker
 
@@ -14,7 +14,9 @@ Depuis la racine du projet, dans PowerShell :
    if (-not (Test-Path .env)) { Copy-Item .env.example .env }
    ```
 
-   Pour Docker, `DB_HOST` doit être `db` et `DB_PORT` doit être `3306`. Ajustez au besoin le nom de la base et ses identifiants.
+   Pour la base locale Docker, `DB_HOST` doit être `db` et `DB_PORT` doit être `3306`. Pour un serveur MySQL externe, saisissez son hôte, son port, le nom de base et ses identifiants dans `.env`; les identifiants `LOCAL_DB_*` ne servent qu'au conteneur MySQL local.
+
+   Les informations de connexion fournies pour ce projet sont configurées dans votre `.env` local, jamais dans Git. Pour un déploiement Render, créez les variables `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` et `DB_PASSWORD` dans les paramètres du service Render. Le CI conserve sa base SQLite de test et ne se connecte pas à la base persistante.
 
 2. Installer les dépendances frontend et compiler les ressources React/Vite :
 
@@ -43,6 +45,8 @@ Depuis la racine du projet, dans PowerShell :
    ```powershell
    docker compose exec app php artisan migrate
    ```
+
+   Une fois les migrations appliquées, vérifiez leur état avec `docker compose exec app php artisan migrate:status`. Avant de les lancer, confirmez toujours qu'il s'agit de la bonne base et que son contenu peut être modifié.
 
 6. Vérifier les conteneurs et ouvrir [http://localhost:8080](http://localhost:8080) :
 
@@ -117,7 +121,21 @@ docker compose run --rm node npm ci
 docker compose run --rm node npm run build
 ```
 
-Le CI installe les dépendances Node, compile les ressources React/Vite, puis construit l'image Laravel et conserve l'exécution complète des tests PHP.
+Le CI installe les dépendances Node, teste React, compile les ressources, exécute les tests Laravel et construit les images Docker locale et de production.
+
+## Déployer avec Render
+
+Le Blueprint [render.yaml](./render.yaml) configure le service Web Render à partir de la branche `main`. Render attend la réussite des vérifications CI avant de déployer. L'image de production est construite par [Dockerfile.prod](./Dockerfile.prod); son script de démarrage [docker/entrypoint-prod.sh](./docker/entrypoint-prod.sh) ajuste le port, applique les migrations manquantes avec `migrate --force`, crée le lien de stockage et démarre Apache. La route `/up` sert de vérification de santé.
+
+Pour créer le Blueprint :
+
+1. Configurez la protection de `main` pour exiger la réussite du workflow CI avant une fusion, puis poussez les changements sur `main`.
+2. Dans Render, choisissez **New → Blueprint**, liez le dépôt et sélectionnez `render.yaml`.
+3. Générez une clé avec `docker compose exec app php artisan key:generate --show`, puis saisissez-la dans `APP_KEY` dans Render.
+4. Remplissez `APP_URL` avec l'adresse HTTPS du service, puis `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` et `DB_PASSWORD` avec les informations de la base MySQL. Ne mettez jamais ces valeurs dans le dépôt.
+5. Déployez le Blueprint et vérifiez `/up`, puis une page qui lit des événements.
+
+Le Blueprint choisi utilise le plan gratuit : son système de fichiers est éphémère. Les résumés téléversés sur Render peuvent donc disparaître lors d'un redémarrage ou redéploiement. La base MySQL externe, elle, demeure persistante. Pour conserver les fichiers, il faudra passer à un service avec disque persistant ou configurer un stockage objet.
 
 ## Vérification
 
