@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class CompteController extends Controller
 {
+    // Parcours d'administration : liste et création.
     public function index(): View
     {
         $utilisateurs = Utilisateur::query()
@@ -55,7 +56,6 @@ class CompteController extends Controller
     public function edit(int $id): View
     {
         $utilisateur = Utilisateur::findOrFail($id);
-        $this->refuserModificationDeSoiMeme($utilisateur);
 
         return view('admin.comptes.formulaire', [
             'utilisateur' => $utilisateur,
@@ -67,7 +67,6 @@ class CompteController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $utilisateur = Utilisateur::findOrFail($id);
-        $this->refuserModificationDeSoiMeme($utilisateur);
 
         $donnees = $request->validate([
             'nomUtilisateur' => [
@@ -85,6 +84,7 @@ class CompteController extends Controller
         ]);
 
         DB::transaction(function () use ($utilisateur, $donnees): void {
+            // Le verrou protège la règle qui interdit de rétrograder le dernier administrateur.
             $utilisateur = Utilisateur::query()
                 ->whereKey($utilisateur->idUtilisateur)
                 ->lockForUpdate()
@@ -117,15 +117,14 @@ class CompteController extends Controller
     public function confirmDelete(int $id): View
     {
         $utilisateur = Utilisateur::findOrFail($id);
-        $this->refuserModificationDeSoiMeme($utilisateur);
 
         return view('admin.comptes.confirmer-suppression', compact('utilisateur'));
     }
 
+    // Suppression protégée des comptes créateurs d'événements et du dernier administrateur.
     public function destroy(int $id): RedirectResponse
     {
         $utilisateur = Utilisateur::findOrFail($id);
-        $this->refuserModificationDeSoiMeme($utilisateur);
 
         DB::transaction(function () use ($utilisateur): void {
             $utilisateur = Utilisateur::query()
@@ -133,6 +132,7 @@ class CompteController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            // L'événement conserve une référence obligatoire vers son créateur.
             if ($utilisateur->evenementsCrees()->exists()) {
                 throw ValidationException::withMessages([
                     'compte' => __('ui.accounts.created_by_events'),
@@ -152,14 +152,5 @@ class CompteController extends Controller
         return redirect()
             ->route('admin.comptes.index')
             ->with('status', __('ui.accounts.delete_success'));
-    }
-
-    private function refuserModificationDeSoiMeme(Utilisateur $utilisateur): void
-    {
-        abort_if(
-            $utilisateur->is(auth()->user()),
-            403,
-            __('ui.accounts.cannot_manage_self')
-        );
     }
 }

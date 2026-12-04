@@ -59,7 +59,9 @@ Une fois connecté avec un compte administrateur, utilisez **Gestion des comptes
 
 Chaque utilisateur connecté peut consulter ses propres informations avec le lien **Compte**, servi par la route `compte.compte` (`/compte/compte`).
 
-Depuis le détail d’un événement, **Ajouter un participant** affiche les comptes existants, avec leur rôle. L’action ajoute ou retire un compte de cet événement sans créer ni supprimer son compte.
+Les employés et administrateurs peuvent créer, modifier et supprimer les événements. La suppression demande une confirmation et supprime aussi le résumé associé.
+
+Depuis le détail d’un événement, **Ajouter un participant** permet d’inscrire un compte existant ou une personne sans compte. Les employés et administrateurs peuvent modifier les coordonnées du participant ou le retirer de l’événement sans supprimer son compte. Les coordonnées ne sont affichées qu’aux employés et administrateurs.
 
 La liste des événements comprend aussi une recherche par titre, description ou lieu. La recherche JavaScript utilise `GET /evenements/recherche?terme=...` et retourne au plus huit résultats JSON; le terme doit contenir de 2 à 50 caractères. Sans JavaScript, le formulaire recherche directement dans la liste serveur rendue et les liens vers les détails restent fonctionnels.
 
@@ -70,13 +72,24 @@ Les employés et administrateurs peuvent ajouter ou modifier un événement et j
 ## Organisation
 
 - `app/Http/Controllers` : contrôleurs des événements, utilisateurs et connexions
+- `app/Http/Middleware` : langue et protection contre la gestion de son propre compte
 - `app/Models` : modèles Eloquent adaptés au schéma existant
-- `routes/web.php` : routes Web et protection CSRF Laravel
+- `routes/web.php` : routes regroupées par accès (`guest`, `auth` et rôles)
 - `resources/views` : gabarits Blade en français
 - `database/migrations` et `database/seeders` : schéma et données de démonstration
 - `docker` : configuration Apache du conteneur
 
 ## Vérification
+
+Les tests fonctionnels couvrent notamment la création d’un événement, le refus d’une donnée invalide et l’absence d’effet lors d’une action non autorisée. Ils utilisent SQLite en mémoire et sont aussi exécutés par le pipeline CI.
+
+Pour lancer uniquement ces scénarios :
+
+```powershell
+docker compose exec app php artisan test tests/Feature/EvenementWorkflowTest.php
+```
+
+Pour lancer toute la suite :
 
 ```powershell
 docker compose exec app php artisan test

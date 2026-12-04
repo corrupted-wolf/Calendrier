@@ -18,12 +18,9 @@ class AuthentificationController extends Controller
 
     private const DELAI_BLOCAGE_CONNEXION = 60;
 
-    public function formulaireConnexion(): View|RedirectResponse
+    // Connexion protégée contre les tentatives répétées.
+    public function formulaireConnexion(): View
     {
-        if (Auth::check()) {
-            return redirect()->route('evenements.index');
-        }
-
         return view('auth.connexion');
     }
 
@@ -76,12 +73,9 @@ class AuthentificationController extends Controller
         );
     }
 
-    public function formulaireInscription(): View|RedirectResponse
+    // Inscription publique; les nouveaux comptes commencent avec le rôle client.
+    public function formulaireInscription(): View
     {
-        if (Auth::check()) {
-            return redirect()->route('evenements.index');
-        }
-
         return view('auth.inscription');
     }
 

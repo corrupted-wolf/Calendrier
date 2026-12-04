@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 
 class UtilisateurController extends Controller
 {
+    // Profil public et parcours historique d'ajout/suppression d'utilisateurs.
     public function show(Request $request, int $id): View
     {
         $donnees = $request->validate([

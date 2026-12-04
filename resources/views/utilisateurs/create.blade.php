@@ -3,6 +3,7 @@
 @section('title', 'Ajouter un utilisateur')
 
 @section('content')
+    {{-- Formulaire historique d'ajout, traité par UtilisateurController@store. --}}
     <h1>Ajouter un utilisateur</h1>
 
     @if ($errors->any())

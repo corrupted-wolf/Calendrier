@@ -18,5 +18,10 @@ jobs:
           -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
           -e DB_CONNECTION=sqlite
           -e DB_DATABASE=:memory:
+          -e DB_URL=
+          -e CACHE_STORE=array
+          -e MAIL_MAILER=array
+          -e QUEUE_CONNECTION=sync
+          -e SESSION_DRIVER=array
           calendrier:${{ github.sha }}
           php artisan test

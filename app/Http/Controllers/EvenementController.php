@@ -20,6 +20,7 @@ use Throwable;
 
 class EvenementController extends Controller
 {
+    // Liste et recherche JSON utilisées par la page des événements.
     public function index(Request $request): View
     {
         $donnees = $request->validate([
@@ -68,6 +69,7 @@ class EvenementController extends Controller
         return view('evenements.show', compact('evenement'));
     }
 
+    // Création, modification et suppression des événements.
     public function create(): View
     {
         return view('evenements.formulaire', [
@@ -88,6 +90,7 @@ class EvenementController extends Controller
         }
 
         try {
+            // Le fichier précède la transaction; on le retire si l'enregistrement échoue.
             $evenement = DB::transaction(fn (): Evenement => Evenement::create([
                 ...$donnees,
                 'creePar' => $request->user()->idUtilisateur,
@@ -114,6 +117,13 @@ class EvenementController extends Controller
         ]);
     }
 
+    public function confirmDelete(int $id): View
+    {
+        $evenement = Evenement::findOrFail($id);
+
+        return view('evenements.confirmer-suppression', compact('evenement'));
+    }
+
     public function update(Request $request, int $id): RedirectResponse
     {
         $evenement = Evenement::findOrFail($id);
@@ -128,6 +138,7 @@ class EvenementController extends Controller
         }
 
         try {
+            // Verrouille la ligne pour éviter deux mises à jour concurrentes.
             DB::transaction(function () use ($evenement, $donnees): void {
                 $evenementVerrouille = Evenement::query()
                     ->lockForUpdate()
@@ -152,6 +163,28 @@ class EvenementController extends Controller
             ->with('status', __('ui.events.updated'));
     }
 
+    public function destroy(int $id): RedirectResponse
+    {
+        $plan = DB::transaction(function () use ($id): ?string {
+            $evenement = Evenement::query()
+                ->lockForUpdate()
+                ->findOrFail($id);
+            $plan = $evenement->planFichier;
+            $evenement->delete();
+
+            return $plan;
+        });
+
+        if ($plan !== null) {
+            $this->supprimerFichier($plan);
+        }
+
+        return redirect()
+            ->route('evenements.index')
+            ->with('status', __('ui.events.deleted'));
+    }
+
+    // Téléversement, téléchargement et retrait du résumé texte associé.
     public function telechargerPlan(int $id): StreamedResponse
     {
         $evenement = Evenement::findOrFail($id);
@@ -200,44 +233,100 @@ class EvenementController extends Controller
         return view('evenements.participants', compact('evenement', 'utilisateurs', 'participantsAssocies'));
     }
 
+    // Inscription d'un compte existant ou d'un invité sans compte.
     public function inscrireParticipant(Request $request, int $id): RedirectResponse
     {
         $donnees = $request->validate([
-            'idUtilisateur' => ['required', 'integer', 'min:1', 'exists:Utilisateurs,idUtilisateur'],
+            'idUtilisateur' => [
+                'nullable',
+                'required_without:username',
+                'integer',
+                'min:1',
+                'exists:Utilisateurs,idUtilisateur',
+            ],
+            'username' => ['nullable', 'required_without:idUtilisateur', 'string', 'max:100'],
+            'email' => ['nullable', 'email', 'max:100'],
+            'telephone' => ['nullable', 'string', 'max:20'],
         ]);
 
-        DB::transaction(function () use ($id, $donnees): void {
+        $dejaInscrit = DB::transaction(function () use ($id, $donnees): bool {
             $evenement = Evenement::query()->lockForUpdate()->findOrFail($id);
-            $utilisateur = Utilisateur::query()
-                ->lockForUpdate()
-                ->findOrFail($donnees['idUtilisateur']);
-            $participant = Participant::firstOrCreate(
-                ['idUtilisateur' => $utilisateur->idUtilisateur],
-                [
-                    'username' => $utilisateur->nomAffiche(),
-                    'email' => $utilisateur->email,
-                    'telephone' => $utilisateur->telephone,
-                ]
-            );
+            if (isset($donnees['idUtilisateur'])) {
+                $utilisateur = Utilisateur::query()
+                    ->lockForUpdate()
+                    ->findOrFail($donnees['idUtilisateur']);
+                $participant = Participant::firstOrCreate(
+                    ['idUtilisateur' => $utilisateur->idUtilisateur],
+                    [
+                        'username' => $utilisateur->nomAffiche(),
+                        'email' => $utilisateur->email,
+                        'telephone' => $utilisateur->telephone,
+                    ]
+                );
+            } else {
+                $participant = Participant::firstOrCreate([
+                    'idUtilisateur' => null,
+                    'username' => $donnees['username'],
+                    'email' => $donnees['email'] ?? null,
+                    'telephone' => $donnees['telephone'] ?? null,
+                ]);
+            }
 
-            $evenement->participants()->syncWithoutDetaching([$participant->idParticipant]);
+            $dejaInscrit = $evenement->participants()
+                ->where('Participants.idParticipant', $participant->idParticipant)
+                ->exists();
+
+            if (! $dejaInscrit) {
+                $evenement->participants()->attach($participant->idParticipant);
+            }
+
+            return $dejaInscrit;
         });
 
         return redirect()
             ->route('evenements.show', $id)
-            ->with('status', __('ui.participants.added'));
+            ->with('status', __($dejaInscrit ? 'ui.participants.already_added' : 'ui.participants.added'));
     }
 
-    public function retirerParticipant(int $id, int $idUtilisateur): RedirectResponse
+    public function modifierParticipant(int $id, int $idParticipant): View
     {
-        DB::transaction(function () use ($id, $idUtilisateur): void {
-            $evenement = Evenement::query()->lockForUpdate()->findOrFail($id);
-            $utilisateur = Utilisateur::findOrFail($idUtilisateur);
-            $participant = $utilisateur->participants()->first();
+        $evenement = Evenement::findOrFail($id);
+        $participant = $evenement->participants()
+            ->where('Participants.idParticipant', $idParticipant)
+            ->firstOrFail();
 
-            if ($participant !== null) {
-                $evenement->participants()->detach($participant->idParticipant);
-            }
+        return view('evenements.participant-formulaire', compact('evenement', 'participant'));
+    }
+
+    public function mettreAJourParticipant(Request $request, int $id, int $idParticipant): RedirectResponse
+    {
+        $donnees = $request->validate([
+            'username' => ['required', 'string', 'max:100'],
+            'email' => ['nullable', 'email', 'max:100'],
+            'telephone' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        DB::transaction(function () use ($id, $idParticipant, $donnees): void {
+            $evenement = Evenement::query()->lockForUpdate()->findOrFail($id);
+            $participant = $evenement->participants()
+                ->where('Participants.idParticipant', $idParticipant)
+                ->firstOrFail();
+            $participant->fill($donnees)->save();
+        });
+
+        return redirect()
+            ->route('evenements.show', $id)
+            ->with('status', __('ui.participants.updated'));
+    }
+
+    public function retirerParticipant(int $id, int $idParticipant): RedirectResponse
+    {
+        DB::transaction(function () use ($id, $idParticipant): void {
+            $evenement = Evenement::query()->lockForUpdate()->findOrFail($id);
+            $participant = $evenement->participants()
+                ->where('Participants.idParticipant', $idParticipant)
+                ->firstOrFail();
+            $evenement->participants()->detach($participant->idParticipant);
         });
 
         return redirect()
@@ -245,6 +334,7 @@ class EvenementController extends Controller
             ->with('status', __('ui.participants.removed'));
     }
 
+    // Règles partagées par la liste et la recherche rapide.
     private function filtrerParTerme(Builder $requete, string $terme): void
     {
         $requete->where(function (Builder $requete) use ($terme): void {
@@ -254,6 +344,7 @@ class EvenementController extends Controller
         });
     }
 
+    // Validation commune à la création et à la modification.
     private function validerEvenement(Request $request): array
     {
         return $request->validate([
@@ -267,6 +358,7 @@ class EvenementController extends Controller
         ]);
     }
 
+    // Stockage et suppression centralisés pour garder les contrôleurs cohérents.
     private function stockerPlan(UploadedFile $fichier): string
     {
         $chemin = $fichier->storePublicly('plans-evenements', 'public');

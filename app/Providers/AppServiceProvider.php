@@ -21,6 +21,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Les capacités nommées sont réutilisées par les routes et les vues Blade.
         Gate::define(
             'gerer-comptes',
             static fn (Utilisateur $utilisateur): bool => $utilisateur->role === 'administrateur'

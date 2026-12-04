@@ -31,7 +31,17 @@ class CalendrierTest extends TestCase
         $this->get('/liste')
             ->assertOk()
             ->assertSee('Réunion de test')
+            ->assertSee('Planifié')
             ->assertSee('Salle A');
+    }
+
+    public function test_un_evenement_inexistant_retourne_404(): void
+    {
+        $this->get(route('evenements.show', 999))
+            ->assertNotFound();
+
+        $this->get(route('evenements.plan.download', 999))
+            ->assertNotFound();
     }
 
     public function test_un_utilisateur_connecte_peut_consulter_son_compte(): void
@@ -53,6 +63,19 @@ class CalendrierTest extends TestCase
             ->assertDontSee('Camille')
             ->assertDontSee('555-0188')
             ->assertDontSee('Téléphone');
+    }
+
+    public function test_la_navigation_connectee_affiche_le_theme_et_les_actions_du_compte(): void
+    {
+        $utilisateur = $this->creerUtilisateur('client', 'client_navigation');
+
+        $this->actingAs($utilisateur)
+            ->get(route('evenements.index'))
+            ->assertOk()
+            ->assertSee('id="theme-toggle"', false)
+            ->assertSee('class="account-actions"', false)
+            ->assertSee('Utilisateur test')
+            ->assertSee(__('ui.app.logout'));
     }
 
     public function test_un_client_inscrit_avec_un_courriel_le_conserve_dans_son_compte(): void
@@ -121,7 +144,7 @@ class CalendrierTest extends TestCase
 
         $this->get('/liste')
             ->assertOk()
-            ->assertSee('<html lang="en">', false)
+            ->assertSee('<html lang="en"', false)
             ->assertSee('Search events')
             ->assertSee('Search')
             ->assertSee('Contenu saisi en français');
@@ -133,7 +156,7 @@ class CalendrierTest extends TestCase
 
         $this->get('/liste')
             ->assertOk()
-            ->assertSee('<html lang="fr">', false)
+            ->assertSee('<html lang="fr"', false)
             ->assertSee('Rechercher un événement');
     }
 
@@ -302,7 +325,217 @@ class CalendrierTest extends TestCase
         $evenement->refresh();
         $this->assertNull($evenement->planFichier);
         Storage::disk('public')->assertMissing($nouveauChemin);
+    }
+
+    public function test_une_modification_invalide_est_refusee_sans_alterer_evenement(): void
+    {
+        $employe = $this->creerUtilisateur('employe', 'employe_validation_evenement');
+        $evenement = Evenement::create([
+            'titre' => 'Événement conservé',
+            'description' => 'Description originale.',
+            'lieu' => 'Salle A',
+            'dateDebut' => '2026-11-10 09:00:00',
+            'dateFin' => '2026-11-10 10:00:00',
+            'statut' => 'planifie',
+            'creePar' => $employe->idUtilisateur,
+        ]);
+
+        $this->actingAs($employe)
+            ->put(route('evenements.update', $evenement->idEvenement), [
+                'titre' => 'Titre qui ne doit pas être enregistré',
+                'description' => 'Nouvelle description.',
+                'lieu' => 'Salle B',
+                'dateDebut' => '2026-11-10T09:00',
+                'dateFin' => '2026-11-10T08:00',
+                'statut' => 'en_cours',
+            ])
+            ->assertSessionHasErrors('dateFin');
+
+        $this->assertDatabaseHas('Evenements', [
+            'idEvenement' => $evenement->idEvenement,
+            'titre' => 'Événement conservé',
+            'description' => 'Description originale.',
+            'lieu' => 'Salle A',
+            'dateFin' => '2026-11-10 10:00:00',
+            'statut' => 'planifie',
+        ]);
         $this->assertDatabaseHas('Evenements', ['idEvenement' => $evenement->idEvenement]);
+    }
+
+    public function test_un_employe_peut_gerer_les_participants_sans_exposer_leurs_coordonnees(): void
+    {
+        $employe = $this->creerUtilisateur('employe', 'employe_test');
+        $utilisateur = $this->creerUtilisateur('client', 'client_test');
+        $evenement = Evenement::create([
+            'titre' => 'Événement pour les participants',
+            'dateDebut' => '2027-01-10 09:00:00',
+            'statut' => 'planifie',
+            'creePar' => $employe->idUtilisateur,
+        ]);
+        $participant = Participant::create([
+            'idUtilisateur' => $utilisateur->idUtilisateur,
+            'username' => 'Nom initial',
+            'email' => 'initial@example.test',
+            'telephone' => '555-0101',
+        ]);
+        $evenement->participants()->attach($participant->idParticipant);
+
+        $this->get(route('evenements.show', $evenement->idEvenement))
+            ->assertOk()
+            ->assertSee('Nom initial')
+            ->assertDontSee('initial@example.test')
+            ->assertDontSee('555-0101');
+
+        $this->get(route('utilisateurs.show', $utilisateur->idUtilisateur))
+            ->assertOk()
+            ->assertDontSee('initial@example.test')
+            ->assertDontSee('555-0101');
+
+        $this->actingAs($utilisateur)
+            ->get(route('evenements.participants.edit', [$evenement->idEvenement, $participant->idParticipant]))
+            ->assertForbidden();
+
+        $this->delete(route('evenements.destroy', $evenement->idEvenement))
+            ->assertForbidden();
+
+        $this->actingAs($employe)
+            ->get(route('evenements.participants.edit', [$evenement->idEvenement, $participant->idParticipant]))
+            ->assertOk()
+            ->assertSee('initial@example.test');
+
+        $this->put(route('evenements.participants.update', [$evenement->idEvenement, $participant->idParticipant]), [
+            'username' => 'Nom modifié',
+            'email' => 'modifie@example.test',
+            'telephone' => '555-0198',
+        ])->assertRedirect(route('evenements.show', $evenement->idEvenement));
+
+        $this->get(route('evenements.show', $evenement->idEvenement))
+            ->assertSee('Nom modifié')
+            ->assertSee('modifie@example.test')
+            ->assertSee('555-0198');
+
+        $this->delete(route('evenements.participants.destroy', [
+            $evenement->idEvenement,
+            $participant->idParticipant,
+        ]))->assertRedirect(route('evenements.show', $evenement->idEvenement));
+
+        $this->assertDatabaseHas('Utilisateurs', ['idUtilisateur' => $utilisateur->idUtilisateur]);
+        $this->assertDatabaseHas('Participants', ['idParticipant' => $participant->idParticipant]);
+        $this->assertDatabaseMissing('ParticipantsEvenements', [
+            'idEvenement' => $evenement->idEvenement,
+            'idParticipant' => $participant->idParticipant,
+        ]);
+
+        $this->get(route('evenements.participants', $evenement->idEvenement))
+            ->assertOk()
+            ->assertSee('Ajouter une personne sans compte');
+
+        $donneesInvite = [
+            'username' => 'Invité',
+            'email' => 'invite@example.test',
+            'telephone' => '555-0111',
+        ];
+        $this->post(route('evenements.participants.store', $evenement->idEvenement), $donneesInvite)
+            ->assertRedirect(route('evenements.show', $evenement->idEvenement))
+            ->assertSessionHas('status', __('ui.participants.added'));
+
+        $invite = Participant::where('username', 'Invité')->firstOrFail();
+        $this->post(route('evenements.participants.store', $evenement->idEvenement), $donneesInvite)
+            ->assertSessionHas('status', __('ui.participants.already_added'));
+        $this->assertSame(1, $evenement->participants()->count());
+
+        $this->delete(route('evenements.participants.destroy', [
+            $evenement->idEvenement,
+            $invite->idParticipant,
+        ]))->assertRedirect(route('evenements.show', $evenement->idEvenement));
+        $this->assertDatabaseHas('Participants', ['idParticipant' => $invite->idParticipant]);
+    }
+
+    public function test_une_modification_de_participant_invalide_ou_non_autorisee_ne_change_rien(): void
+    {
+        $employe = $this->creerUtilisateur('employe', 'employe_participant_validation');
+        $client = $this->creerUtilisateur('client', 'client_participant_refus');
+        $evenement = Evenement::create([
+            'titre' => 'Événement avec participant',
+            'dateDebut' => '2026-11-10 09:00:00',
+            'statut' => 'planifie',
+            'creePar' => $employe->idUtilisateur,
+        ]);
+        $participant = Participant::create([
+            'username' => 'Nom initial',
+            'email' => 'initial@example.test',
+            'telephone' => '555-0101',
+        ]);
+        $evenement->participants()->attach($participant->idParticipant);
+
+        $this->actingAs($employe)
+            ->put(route('evenements.participants.update', [
+                $evenement->idEvenement,
+                $participant->idParticipant,
+            ]), [
+                'username' => 'Nom invalide',
+                'email' => 'adresse invalide',
+                'telephone' => '555-0199',
+            ])
+            ->assertSessionHasErrors('email');
+
+        $this->assertDatabaseHas('Participants', [
+            'idParticipant' => $participant->idParticipant,
+            'username' => 'Nom initial',
+            'email' => 'initial@example.test',
+            'telephone' => '555-0101',
+        ]);
+
+        $this->actingAs($client)
+            ->put(route('evenements.participants.update', [
+                $evenement->idEvenement,
+                $participant->idParticipant,
+            ]), [
+                'username' => 'Modification interdite',
+                'email' => 'interdit@example.test',
+                'telephone' => '555-0198',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('Participants', [
+            'idParticipant' => $participant->idParticipant,
+            'username' => 'Nom initial',
+            'email' => 'initial@example.test',
+            'telephone' => '555-0101',
+        ]);
+    }
+
+    public function test_un_employe_peut_supprimer_un_evenement_et_son_resume(): void
+    {
+        Storage::fake('public');
+        $employe = $this->creerUtilisateur('employe', 'employe_test');
+        $participant = Participant::create(['username' => 'Participant conservé']);
+        $evenement = Evenement::create([
+            'titre' => 'Événement à supprimer',
+            'dateDebut' => '2027-01-10 09:00:00',
+            'statut' => 'planifie',
+            'creePar' => $employe->idUtilisateur,
+            'planFichier' => 'plans-evenements/plan.txt',
+        ]);
+        $evenement->participants()->attach($participant->idParticipant);
+        Storage::disk('public')->put($evenement->planFichier, 'Plan de test');
+
+        $this->actingAs($employe)
+            ->get(route('evenements.confirm-delete', $evenement->idEvenement))
+            ->assertOk()
+            ->assertSee('Événement à supprimer');
+
+        $this->delete(route('evenements.destroy', $evenement->idEvenement))
+            ->assertRedirect(route('evenements.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseMissing('Evenements', ['idEvenement' => $evenement->idEvenement]);
+        $this->assertDatabaseMissing('ParticipantsEvenements', [
+            'idEvenement' => $evenement->idEvenement,
+            'idParticipant' => $participant->idParticipant,
+        ]);
+        $this->assertDatabaseHas('Participants', ['idParticipant' => $participant->idParticipant]);
+        Storage::disk('public')->assertMissing('plans-evenements/plan.txt');
     }
 
     public function test_le_resume_refuse_les_fichiers_invalides_et_trop_volumineux(): void
@@ -351,11 +584,40 @@ class CalendrierTest extends TestCase
         $this->assertAuthenticated();
     }
 
+    public function test_les_routes_de_connexion_et_inscription_sont_reservees_aux_visiteurs(): void
+    {
+        $utilisateur = $this->creerUtilisateur();
+
+        $this->actingAs($utilisateur)
+            ->get(route('connexion'))
+            ->assertRedirect(route('evenements.index'));
+
+        $this->get(route('inscription'))
+            ->assertRedirect(route('evenements.index'));
+
+        $this->post(route('authentifier'), [
+            'identifiant' => 'inconnu',
+            'mot_de_passe' => 'incorrect',
+        ])->assertRedirect(route('evenements.index'));
+
+        $this->post(route('inscription.store'), [
+            'nom' => 'Compte inattendu',
+            'identifiant' => 'compte_inattendu',
+            'courriel' => 'inattendu@example.test',
+            'mot_de_passe' => 'mot-de-passe-test',
+            'mot_de_passe_confirmation' => 'mot-de-passe-test',
+        ])->assertRedirect(route('evenements.index'));
+
+        $this->assertAuthenticatedAs($utilisateur);
+        $this->assertDatabaseMissing('Utilisateurs', ['nomUtilisateur' => 'compte_inattendu']);
+    }
+
     public function test_un_compte_peut_etre_cree_avec_un_mot_de_passe_hache(): void
     {
         $this->post('/inscription', [
             'nom' => 'Nouvelle personne',
             'identifiant' => 'nouveau_compte',
+            'courriel' => 'nouvelle@example.test',
             'mot_de_passe' => 'mot-de-passe-test',
             'mot_de_passe_confirmation' => 'mot-de-passe-test',
         ])->assertRedirect('/liste');
@@ -506,6 +768,25 @@ class CalendrierTest extends TestCase
         ]);
     }
 
+    public function test_un_compte_admin_invalide_est_refuse_sans_creation(): void
+    {
+        $administrateur = $this->creerUtilisateur('administrateur', 'admin_validation');
+
+        $this->actingAs($administrateur)
+            ->post(route('admin.comptes.store'), [
+                'nomUtilisateur' => 'compte_invalide',
+                'password' => 'mot-de-passe-test',
+                'password_confirmation' => 'mot-de-passe-test',
+                'email' => 'adresse invalide',
+                'role' => 'client',
+            ])
+            ->assertSessionHasErrors('email');
+
+        $this->assertDatabaseMissing('Utilisateurs', [
+            'nomUtilisateur' => 'compte_invalide',
+        ]);
+    }
+
     public function test_la_gestion_des_comptes_est_reservee_aux_administrateurs(): void
     {
         $client = $this->creerUtilisateur();
@@ -531,7 +812,19 @@ class CalendrierTest extends TestCase
             ->get(route('admin.comptes.edit', $administrateur->idUtilisateur))
             ->assertForbidden();
 
+        $this->get(route('admin.comptes.confirm-delete', $administrateur->idUtilisateur))
+            ->assertForbidden();
+
+        $this->put(route('admin.comptes.update', $administrateur->idUtilisateur), [])
+            ->assertForbidden();
+
         $this->delete(route('admin.comptes.destroy', $administrateur->idUtilisateur))
+            ->assertForbidden();
+
+        $this->get(route('utilisateurs.confirm-delete', $administrateur->idUtilisateur))
+            ->assertForbidden();
+
+        $this->post(route('utilisateurs.destroy'), ['id' => $administrateur->idUtilisateur])
             ->assertForbidden();
 
         $this->assertDatabaseHas('Utilisateurs', [
@@ -619,7 +912,7 @@ class CalendrierTest extends TestCase
 
         $this->delete(route('evenements.participants.destroy', [
             $evenement->idEvenement,
-            $utilisateur->idUtilisateur,
+            $participant->idParticipant,
         ]))->assertRedirect(route('evenements.show', $evenement->idEvenement));
 
         $this->assertDatabaseMissing('ParticipantsEvenements', [

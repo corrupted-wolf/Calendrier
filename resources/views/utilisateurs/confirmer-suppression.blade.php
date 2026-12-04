@@ -3,6 +3,7 @@
 @section('title', 'Confirmer la suppression')
 
 @section('content')
+    {{-- Confirme la suppression via UtilisateurController@destroy. --}}
     <h1>Confirmer la suppression</h1>
     <p>
         Voulez-vous supprimer l'utilisateur

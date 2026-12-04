@@ -3,6 +3,7 @@
 @section('title', __('ui.auth.register_title'))
 
 @section('content')
+    {{-- Envoie les nouvelles coordonnées à AuthentificationController@inscrire. --}}
     <h1>{{ __('ui.auth.register_title') }}</h1>
     <form action="{{ route('inscription.store') }}" method="post">
         @csrf
@@ -30,6 +31,7 @@
         <input id="mot_de_passe_confirmation" name="mot_de_passe_confirmation"
                type="password" maxlength="255" autocomplete="new-password" required>
 
+        {{-- Le site key vient de la configuration de service reCAPTCHA. --}}
         <div class="g-recaptcha" data-sitekey="{{ config('services.recaptcha.site_key') }}"></div>
         @error('g-recaptcha-response') <p>{{ $message }}</p> @enderror
 
@@ -41,4 +43,3 @@
 @push('scripts')
     <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 @endpush
-

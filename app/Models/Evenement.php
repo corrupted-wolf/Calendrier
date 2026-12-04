@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Evenement extends Model
 {
+    // Ces noms correspondent au schéma historique de la base de calendrier.
     protected $table = 'Evenements';
 
     protected $primaryKey = 'idEvenement';
@@ -36,6 +37,18 @@ class Evenement extends Model
     public function createur(): BelongsTo
     {
         return $this->belongsTo(Utilisateur::class, 'creePar', 'idUtilisateur');
+    }
+
+    public function statutTraduit(): string
+    {
+        $statut = match ($this->statut) {
+            'planifie' => 'planned',
+            'en_cours' => 'in_progress',
+            'termine' => 'completed',
+            'annule' => 'cancelled',
+        };
+
+        return __("ui.events.status_{$statut}");
     }
 
     public function participants(): BelongsToMany

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Participant extends Model
 {
+    // Un participant peut être lié à un compte ou représenter un invité.
     protected $table = 'Participants';
 
     protected $primaryKey = 'idParticipant';

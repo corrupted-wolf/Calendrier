@@ -3,6 +3,7 @@
 @section('title', __('ui.auth.login_title'))
 
 @section('content')
+    {{-- Envoie les identifiants à AuthentificationController@connecter. --}}
     <h1>{{ __('ui.auth.login_title') }}</h1>
     <form action="{{ route('authentifier') }}" method="post">
         @csrf

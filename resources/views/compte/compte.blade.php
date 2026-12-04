@@ -3,6 +3,7 @@
 @section('title', 'Utilisateur : '.$utilisateur->nomUtilisateur)
 
 @section('content')
+    {{-- Profil public traité par UtilisateurController@show; les coordonnées privées sont masquées. --}}
     <h1>{{ $utilisateur->nomUtilisateur }}</h1>
     <article>
         <p><strong>{{ __('ui.accounts.identifier') }} :</strong> {{ $utilisateur->nomUtilisateur }}</p>
