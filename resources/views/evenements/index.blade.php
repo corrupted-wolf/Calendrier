@@ -13,7 +13,7 @@
             <a class="button" href="{{ route('evenements.create') }}">{{ __('ui.events.create') }}</a>
         @endcan
     </div>
-
+<p>allo</p>
     <form id="recherche-evenements" action="{{ route('evenements.index') }}" method="get"
           data-json-url="{{ route('evenements.search') }}">
         <label for="terme">{{ __('ui.search.label') }}</label>
